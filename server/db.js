@@ -131,7 +131,7 @@ const db = {
   },
 
   orders: {
-   createOrder({
+    createOrder({
       user_id,
       customer_name,
       phone,
@@ -149,74 +149,23 @@ const db = {
 
       for (const item of items) {
         const qty = Number(item.qty);
-        if (!Number.isFinite(qty) || qty <= 0) continue;
-
-        const targetId = item.productId ?? item.id;
-        const prod = db.products.findById(targetId);
-        if (!prod) {
-          throw new Error(`محصول با شناسه ${targetId} یافت نشد.`);
-        }
+        if (qty <= 0) continue;
+        const prod = db.products.findById(item.productId);
+        if (!prod) throw new Error("محصول یافت نشد.");
         if (prod.stock_packs < qty) {
           throw new Error(`موجودی کد ${prod.code} کافی نیست (موجود: ${prod.stock_packs} جین).`);
         }
-
-        const lineTotal = Number(prod.price_per_pack) * qty;
+        const lineTotal = prod.price_per_pack * qty;
         totalAmount += lineTotal;
         detailedItems.push({
           id: prod.id,
           code: prod.code,
           title: prod.title,
           qty,
-          price_per_pack: Number(prod.price_per_pack),
+          price_per_pack: prod.price_per_pack,
           lineTotal,
         });
       }
-
-      if (detailedItems.length === 0) {
-        throw new Error("آیتم معتبری در سبد نیست.");
-      }
-
-      for (const d of detailedItems) {
-        const prod = db.products.findById(d.id);
-        prod.stock_packs -= d.qty;
-      }
-
-      const hasReceiptOrRef = Boolean((payment_ref || "").trim() || (receipt_url || "").trim());
-      const payment_status =
-        payment_method === "online_gateway"
-          ? "paid"
-          : hasReceiptOrRef
-          ? "awaiting_verification"
-          : "unpaid";
-
-      const status =
-        payment_method === "online_gateway" || hasReceiptOrRef
-          ? "pending_approval"
-          : "pending_payment";
-
-      store.lastIds.orders += 1;
-      const order = {
-        id: store.lastIds.orders,
-        user_id,
-        customer_name,
-        shop_name,
-        phone,
-        city,
-        address,
-        shipping_method,
-        payment_method,
-        payment_status,
-        payment_ref: (payment_ref || "").trim(),
-        receipt_url: receipt_url || "",
-        items: detailedItems,
-        total_amount: totalAmount,
-        status,
-        created_at: new Date().toISOString(),
-      };
-      store.orders.push(order);
-      saveStore(store);
-      return order;
-    },
 
       if (detailedItems.length === 0) {
         throw new Error("آیتم معتبری در سبد نیست.");

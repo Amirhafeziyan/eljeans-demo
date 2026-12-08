@@ -231,13 +231,15 @@ function renderApp(focusedId = null) {
               </svg>
             </button>
 
-            <a href="#" onclick="window.resetFilter()" class="flex items-center gap-2.5">
-              <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-black text-sm tracking-wider">EL</div>
-              <div class="flex flex-col justify-center">
-                <span class="text-base font-extrabold tracking-wide leading-tight">ELJEANS</span>
-                <span class="text-[10px] text-slate-300 leading-none">تولید و پخش جین زنانه</span>
-              </div>
-            </a>
+<a href="#" onclick="window.resetFilter()" class="flex items-center group shrink-0 py-1">
+  <img
+    src="/logo-white.png"
+    alt="ELJEANS"
+    class="h-11 sm:h-12 w-auto max-w-[190px] object-contain transition group-hover:opacity-90"
+    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"
+  />
+  <span class="hidden items-center justify-center px-3 py-1.5 rounded-lg bg-blue-600 text-white text-sm font-black">ELJEANS</span>
+</a>
           </div>
 
           <nav class="hidden lg:flex items-center gap-5 text-[13px] font-medium whitespace-nowrap">
@@ -414,7 +416,22 @@ function renderApp(focusedId = null) {
 
     <footer id="footer" class="bg-brand-navy text-slate-300 mt-10 pt-10 pb-6">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800">
+      <div class="space-y-3">
+  <div class="flex items-center gap-2.5">
+    <img
+      src="/logo-white.png"
+      alt="ELJEANS"
+      class="h-9 w-auto object-contain"
+      onerror="this.style.display='none'"
+    />
+    <h3 class="text-white text-lg font-black">ELJEANS | ائل جین</h3>
+  </div>
+  <p class="text-xs leading-relaxed text-slate-400">
+    تولیدکننده و پخش‌کننده تخصصی انواع شلوار جین زنانه به‌صورت عمده. تأمین محصولات به‌روز و باکیفیت برای همکاران عزیز در سراسر ایران.
+  </p>
+</div>
         <div class="space-y-2.5">
+      
           <h3 class="text-white text-lg font-black">ELJEANS | ائل جین</h3>
           <p class="text-xs leading-relaxed text-slate-400">
             تولیدکننده و پخش‌کننده تخصصی انواع شلوار جین زنانه به‌صورت عمده. تأمین محصولات به‌روز و باکیفیت برای همکاران عزیز در سراسر ایران.
