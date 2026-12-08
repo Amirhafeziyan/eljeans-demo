@@ -13,7 +13,7 @@ const FALLBACK_SVG =
     </svg>
   `);
 
-const categories = [
+const circleCategories = [
   "شلوار بگ",
   "شلوار نیم‌بگ",
   "مام استایل",
@@ -24,20 +24,6 @@ const categories = [
   "شلوارک جین",
 ];
 
-const newestProducts = [
-  { code: "11045", title: "شلوار جین بگ نیم‌کش زنانه", pack: "جین ۱۰ تایی (سایز ۳۶ تا ۴۶)" },
-  { code: "14036", title: "شلوار جین مام استایل ذغالی", pack: "جین ۱۰ تایی (سایز ۳۶ تا ۴۶)" },
-  { code: "14045", title: "شلوار جین بگ یخی سنگ‌شور", pack: "جین ۱۰ تایی (سایز ۳۸ تا ۴۸)" },
-  { code: "14075", title: "شلوار جین مام فیت آبی روشن", pack: "جین ۱۰ تایی (سایز ۳۶ تا ۴۶)" },
-];
-
-const bestSellerProducts = [
-  { code: "41054", title: "شلوار جین بگ کلاسیک سرمه‌ای", pack: "جین ۱۰ تایی (پرفروش)" },
-  { code: "14046", title: "شلوار جین نیم‌بگ مشکی زغالی", pack: "جین ۱۰ تایی (سایز ۳۶ تا ۴۶)" },
-  { code: "14029", title: "شلوار جین واید لگ کمرکش", pack: "جین ۱۰ تایی (سایز ۳۸ تا ۴۸)" },
-  { code: "14039", title: "شلوار جین مام استایل کاغذی", pack: "جین ۱۰ تایی (سایز ۳۶ تا ۴۶)" },
-];
-
 const wholesaleFeatures = [
   { num: "۱", title: "ارسال سریع به سراسر کشور", desc: "ارسال سفارش‌های عمده از طریق باربری، تیپاکس و پست در کوتاه‌ترین زمان." },
   { num: "۲", title: "تولید مستقیم و قیمت رقابتی", desc: "حذف واسطه‌ها و تضمین بالاترین حاشیه سود برای بوتیک‌ها و بنکداران." },
@@ -45,31 +31,159 @@ const wholesaleFeatures = [
   { num: "۴", title: "پشتیبانی و استعلام آسان", desc: "دریافت فوری لیست قیمت جین‌های ۱۰ تایی و مشاوره انتخاب مدل." },
 ];
 
+const statusLabels = {
+  pending_payment: { text: "در انتظار پرداخت / فیش", color: "bg-amber-100 text-amber-800" },
+  pending_approval: { text: "در انتظار تایید مدیر", color: "bg-sky-100 text-sky-800" },
+  approved: { text: "تایید شده / در حال آماده‌سازی", color: "bg-blue-100 text-blue-800" },
+  shipped: { text: "ارسال شد", color: "bg-emerald-100 text-emerald-800" },
+  cancelled: { text: "لغو شده", color: "bg-rose-100 text-rose-800" },
+};
+
+const paymentLabels = {
+  unpaid: { text: "پرداخت نشده", color: "bg-rose-100 text-rose-800" },
+  awaiting_verification: { text: "در انتظار تایید مالی فیش", color: "bg-amber-100 text-amber-800" },
+  paid: { text: "پرداخت تایید شده", color: "bg-emerald-100 text-emerald-800" },
+  failed: { text: "رد شده / ناموفق", color: "bg-slate-200 text-slate-800" },
+};
+
+let state = {
+  token: localStorage.getItem("eljeans_token") || "",
+  user: JSON.parse(localStorage.getItem("eljeans_user") || "null"),
+  products: [],
+  cart: JSON.parse(localStorage.getItem("eljeans_cart") || "[]"),
+  selectedCategory: "",
+  searchQuery: "",
+};
+
+function saveAuth(token, user) {
+  state.token = token;
+  state.user = user;
+  localStorage.setItem("eljeans_token", token);
+  localStorage.setItem("eljeans_user", JSON.stringify(user));
+}
+
+function logout() {
+  state.token = "";
+  state.user = null;
+  localStorage.removeItem("eljeans_token");
+  localStorage.removeItem("eljeans_user");
+  loadProducts();
+}
+
+function saveCart() {
+  localStorage.setItem("eljeans_cart", JSON.stringify(state.cart));
+}
+
+function formatToman(num) {
+  return Number(num || 0).toLocaleString("fa-IR") + " تومان";
+}
+
+async function apiFetch(url, options = {}) {
+  const isFormData = options.body instanceof FormData;
+  const headers = {
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    ...(options.headers || {}),
+  };
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "خطا در ارتباط با سرور");
+  return data;
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function loadProducts() {
+  try {
+    const params = new URLSearchParams();
+    if (state.searchQuery) params.set("search", state.searchQuery);
+    if (state.selectedCategory) params.set("category", state.selectedCategory);
+    const data = await apiFetch(`/api/products?${params.toString()}`);
+    state.products = data.products || [];
+  } catch {
+    state.products = [];
+  }
+  renderApp(document.activeElement?.id);
+}
+
+function addToCart(productId) {
+  if (!state.user) {
+    window.openAuthModal();
+    return;
+  }
+  const existing = state.cart.find((c) => c.productId === productId);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    state.cart.push({ productId, qty: 1 });
+  }
+  saveCart();
+  renderApp();
+}
+
+window.updateCartQty = (productId, delta) => {
+  const idx = state.cart.findIndex((c) => c.productId === productId);
+  if (idx === -1) return;
+  state.cart[idx].qty += delta;
+  if (state.cart[idx].qty <= 0) {
+    state.cart.splice(idx, 1);
+  }
+  saveCart();
+  renderApp();
+  window.openCartModal();
+};
+
 function renderCard(item) {
+  const priceBadge = item.price_per_pack
+    ? `<div class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg flex justify-between">
+         <span>قیمت جین:</span>
+         <span>${formatToman(item.price_per_pack)}</span>
+       </div>`
+    : `<div class="text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1.5 rounded-lg">
+         برای مشاهده قیمت عمده وارد حساب همکار شوید
+       </div>`;
+
+  const actionArea = item.price_per_pack
+    ? `<button onclick="window.addToCart(${item.id})" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-lg transition">
+         + افزودن جین به سبد سفارش
+       </button>`
+    : `<button onclick="window.openInquiryModal('${item.title} - کد ${item.code}')" class="w-full bg-brand-navy hover:bg-blue-600 text-white text-xs font-bold py-2.5 rounded-lg transition">
+         مشاهده جزئیات و استعلام قیمت
+       </button>`;
+
   return `
     <div class="bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between group">
       <div>
         <div class="relative aspect-[3/4] bg-slate-100 overflow-hidden">
-          <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+          <img src="${item.image_url || SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
           <span class="absolute top-2.5 right-2.5 bg-brand-navy/90 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-md">
             کد ${item.code}
           </span>
+          <span class="absolute bottom-2.5 left-2.5 bg-white/90 text-slate-800 text-[10px] font-bold px-2 py-0.5 rounded">
+            موجودی: ${item.stock_packs} جین
+          </span>
         </div>
-        <div class="p-3.5 space-y-1">
+        <div class="p-3.5 space-y-1.5">
           <h3 class="font-bold text-slate-900 text-sm line-clamp-1">${item.title}</h3>
-          <p class="text-[11px] text-slate-500">${item.pack}</p>
+          <p class="text-[11px] text-slate-500">${item.pack_info}</p>
+          ${priceBadge}
         </div>
       </div>
       <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100">
-        <button data-open-modal="${item.title} - کد ${item.code}" class="w-full bg-brand-navy hover:bg-blue-600 text-white text-xs font-bold py-2.5 rounded-lg transition">
-          مشاهده جزئیات و استعلام قیمت
-        </button>
+        ${actionArea}
       </div>
     </div>
   `;
 }
 
-function renderSection(id, title, subtitle, list) {
+function renderProductSection({ id, title, subtitle, products }) {
   return `
     <section id="${id}" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <div class="flex items-center justify-between mb-5">
@@ -80,253 +194,751 @@ function renderSection(id, title, subtitle, list) {
         <a href="#${id}" class="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700">مشاهده همه ←</a>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-        ${list.map(renderCard).join("")}
+        ${
+          products.length
+            ? products.map(renderCard).join("")
+            : `<p class="text-xs text-slate-500 col-span-full">محصولی با این فیلتر یافت نشد.</p>`
+        }
       </div>
     </section>
   `;
 }
 
-document.getElementById("app").innerHTML = `
-  <div class="bg-slate-900 text-slate-300 text-[11px] py-1.5 px-4 border-b border-slate-800">
-    <div class="max-w-7xl mx-auto flex items-center justify-between">
-      <span class="truncate">فروش مستقیم و عمده شلوار جین زنانه از تولیدی با ضمانت دوخت و پارچه</span>
-      <div class="flex items-center gap-3 shrink-0">
-        <a href="tel:02155555555" class="hover:text-white transition">مشاوره: ۰۲۱-۵۵۵۵۵۵۵۵</a>
-        <span class="text-slate-600">|</span>
-        <a href="#wholesale-guide" class="hover:text-white transition">شرایط خرید عمده</a>
-      </div>
-    </div>
-  </div>
+function renderApp(focusedId = null) {
+  const newestProducts = state.products.filter((p) => !p.is_bestseller);
+  const bestSellerProducts = state.products.filter((p) => p.is_bestseller);
+  const cartCount = state.cart.reduce((s, i) => s + i.qty, 0);
 
-  <header class="sticky top-0 z-50 bg-brand-navy text-white shadow-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16 gap-4">
+  document.getElementById("app").innerHTML = `
+    <div class="bg-slate-900 text-slate-300 text-[11px] py-1.5 px-4 border-b border-slate-800">
+      <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <span class="truncate">فروش مستقیم و عمده شلوار جین زنانه از تولیدی با ضمانت دوخت و پارچه</span>
         <div class="flex items-center gap-3 shrink-0">
-          <button id="mobile-menu-btn" class="lg:hidden p-1.5 rounded-lg text-slate-200 hover:bg-slate-800" aria-label="منو">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-            </svg>
-          </button>
-          <a href="#" class="flex items-center gap-2.5">
-            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-black text-sm tracking-wider">EL</div>
-            <div class="flex flex-col justify-center">
-              <span class="text-base font-extrabold tracking-wide leading-tight">ELJEANS</span>
-              <span class="text-[10px] text-slate-300 leading-none">تولید و پخش جین زنانه</span>
-            </div>
-          </a>
-        </div>
-
-        <nav class="hidden lg:flex items-center gap-6 text-[13px] font-medium whitespace-nowrap">
-          <a href="#" class="text-white font-semibold py-1 border-b-2 border-blue-500">صفحه اصلی</a>
-          <a href="#categories" class="text-slate-200 hover:text-white py-1 transition">دسته‌بندی محصولات</a>
-          <a href="#newest" class="text-slate-200 hover:text-white py-1 transition">جدیدترین‌ها</a>
-          <a href="#bestsellers" class="text-slate-200 hover:text-white py-1 transition">پرفروش‌ترین‌ها</a>
-          <a href="#wholesale-guide" class="text-slate-200 hover:text-white py-1 transition">راهنمای خرید عمده</a>
-          <a href="#footer" class="text-slate-200 hover:text-white py-1 transition">تماس با ما</a>
-        </nav>
-
-        <div class="flex items-center gap-2.5 shrink-0">
-          <div class="hidden md:flex items-center bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 h-9 w-52 focus-within:border-blue-400 transition">
-            <svg class="w-3.5 h-3.5 text-slate-400 ml-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
-            <input type="text" placeholder="جست‌وجوی کد یا مدل..." class="bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none w-full" />
-          </div>
-          <button data-open-modal="ثبت‌نام / ورود همکاران عمده" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3.5 h-9 rounded-lg transition whitespace-nowrap flex items-center">
-            ورود / ثبت‌نام همکار
-          </button>
+          <a href="tel:02155555555" class="hover:text-white transition">مشاوره: ۰۲۱-۵۵۵۵۵۵۵۵</a>
+          <span class="text-slate-600">|</span>
+          <a href="#wholesale-guide" class="hover:text-white transition">شرایط خرید عمده</a>
         </div>
       </div>
     </div>
 
-    <div id="mobile-menu" class="hidden lg:hidden bg-slate-900 border-t border-slate-800 px-4 py-3 space-y-2 text-xs">
-      <input type="text" placeholder="جست‌وجوی کد محصول..." class="w-full bg-slate-800 text-white rounded-lg px-3 py-2 border border-slate-700" />
-      <a href="#" class="block py-1.5 text-white font-semibold">صفحه اصلی</a>
-      <a href="#categories" class="block py-1.5 text-slate-300">دسته‌بندی محصولات</a>
-      <a href="#newest" class="block py-1.5 text-slate-300">جدیدترین محصولات</a>
-      <a href="#bestsellers" class="block py-1.5 text-slate-300">پرفروش‌ترین محصولات</a>
-      <a href="#wholesale-guide" class="block py-1.5 text-slate-300">شرایط خرید عمده</a>
-    </div>
-  </header>
+    <header class="sticky top-0 z-50 bg-brand-navy text-white shadow-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16 gap-4">
+          <div class="flex items-center gap-3 shrink-0">
+            <button id="mobile-menu-btn" class="lg:hidden p-1.5 rounded-lg text-slate-200 hover:bg-slate-800" aria-label="منو">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+              </svg>
+            </button>
 
-  <main>
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-      <div class="relative rounded-2xl overflow-hidden bg-gradient-to-l from-brand-navy via-brand-blue to-slate-800 text-white shadow-lg">
-        <div class="grid grid-cols-1 lg:grid-cols-12 items-center min-h-[340px]">
-          <div class="lg:col-span-7 p-7 sm:p-10 space-y-4 z-10">
-            <span class="inline-block bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-medium px-3 py-1 rounded-full">
-              کالکشن جدید تولیدی ائل جین
-            </span>
-            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black leading-snug">
-              تأمین مستقیم شلوار جین زنانه برای فروشگاه‌داران
-            </h1>
-            <p class="text-slate-200 text-xs sm:text-sm max-w-xl leading-relaxed">
-              خرید عمده بدون واسطه از تولیدی ELJEANS؛ تنوع کامل مدل‌های بگ، نیم‌بگ، مام‌استایل و مام‌فیت با ضمانت کیفیت پارچه و ارسال سریع به سراسر کشور.
+            <a href="#" onclick="window.resetFilter()" class="flex items-center gap-2.5">
+              <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-black text-sm tracking-wider">EL</div>
+              <div class="flex flex-col justify-center">
+                <span class="text-base font-extrabold tracking-wide leading-tight">ELJEANS</span>
+                <span class="text-[10px] text-slate-300 leading-none">تولید و پخش جین زنانه</span>
+              </div>
+            </a>
+          </div>
+
+          <nav class="hidden lg:flex items-center gap-5 text-[13px] font-medium whitespace-nowrap">
+            <a href="#" onclick="window.resetFilter()" class="text-white font-semibold py-1 border-b-2 border-blue-500">صفحه اصلی</a>
+            <a href="#categories" class="text-slate-200 hover:text-white py-1 transition">دسته‌بندی محصولات</a>
+            <a href="#newest" class="text-slate-200 hover:text-white py-1 transition">جدیدترین‌ها</a>
+            <a href="#bestsellers" class="text-slate-200 hover:text-white py-1 transition">پرفروش‌ترین‌ها</a>
+            ${
+              state.user
+                ? `<button onclick="window.openMyOrdersModal()" class="text-emerald-300 hover:text-emerald-200 font-semibold">سفارش‌های من</button>`
+                : `<a href="#wholesale-guide" class="text-slate-200 hover:text-white py-1 transition">راهنمای خرید عمده</a>`
+            }
+            ${
+              state.user?.role === "admin"
+                ? `<button onclick="window.openAdminModal()" class="bg-amber-500/20 border border-amber-400/40 text-amber-300 hover:bg-amber-500/30 px-2.5 py-1 rounded-lg font-bold">پنل مدیریت</button>`
+                : ""
+            }
+          </nav>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="hidden md:flex items-center bg-slate-800/90 border border-slate-700 rounded-lg px-2.5 h-9 w-44 focus-within:border-blue-400 transition">
+              <input id="header-search" value="${state.searchQuery}" type="text" placeholder="جست‌وجوی کد یا مدل..." class="bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none w-full" />
+            </div>
+
+            ${
+              state.user
+                ? `<button onclick="window.openCartModal()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 h-9 rounded-lg flex items-center gap-1.5">
+                     <span>سبد</span>
+                     <span class="bg-blue-600 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">${cartCount}</span>
+                   </button>
+                   <button onclick="window.logout()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 h-9 rounded-lg">
+                     خروج
+                   </button>`
+                : `<button onclick="window.openAuthModal()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3.5 h-9 rounded-lg transition whitespace-nowrap flex items-center">
+                     ورود / ثبت‌نام همکار
+                   </button>`
+            }
+          </div>
+        </div>
+      </div>
+
+      <div id="mobile-menu" class="hidden lg:hidden bg-slate-900 border-t border-slate-800 px-4 py-3 space-y-2 text-xs">
+        <input id="mobile-search" value="${state.searchQuery}" type="text" placeholder="جست‌وجوی کد محصول..." class="w-full bg-slate-800 text-white rounded-lg px-3 py-2 border border-slate-700" />
+        <a href="#" class="block py-1.5 text-white font-semibold">صفحه اصلی</a>
+        <a href="#categories" class="block py-1.5 text-slate-300">دسته‌بندی محصولات</a>
+        <a href="#newest" class="block py-1.5 text-slate-300">جدیدترین محصولات</a>
+        <a href="#bestsellers" class="block py-1.5 text-slate-300">پرفروش‌ترین محصولات</a>
+        ${
+          state.user
+            ? `<button onclick="window.openMyOrdersModal()" class="block py-1.5 text-emerald-300 font-bold">سفارش‌های من</button>`
+            : ""
+        }
+        ${
+          state.user?.role === "admin"
+            ? `<button onclick="window.openAdminModal()" class="block py-1.5 text-amber-300 font-bold">پنل مدیریت فروشگاه</button>`
+            : ""
+        }
+      </div>
+    </header>
+
+    <main>
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <div class="relative rounded-2xl overflow-hidden bg-gradient-to-l from-brand-navy via-brand-blue to-slate-800 text-white shadow-lg">
+          <div class="grid grid-cols-1 lg:grid-cols-12 items-center min-h-[340px]">
+            <div class="lg:col-span-7 p-7 sm:p-10 space-y-4 z-10">
+              <span class="inline-block bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-medium px-3 py-1 rounded-full">
+                کالکشن جدید تولیدی ائل جین
+              </span>
+              <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black leading-snug">
+                تأمین مستقیم شلوار جین زنانه برای فروشگاه‌داران
+              </h1>
+              <p class="text-slate-200 text-xs sm:text-sm max-w-xl leading-relaxed">
+                خرید عمده بدون واسطه از تولیدی ELJEANS؛ تنوع کامل مدل‌های بگ، نیم‌بگ، مام‌استایل و مام‌فیت با ضمانت کیفیت پارچه و ارسال سریع به سراسر کشور.
+              </p>
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <a href="#newest" class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-xl shadow transition">
+                  مشاهده محصولات عمده
+                </a>
+                <a href="tel:02155555555" class="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-semibold text-xs sm:text-sm px-5 py-3 rounded-xl transition">
+                  دریافت لیست قیمت
+                </a>
+              </div>
+            </div>
+            <div class="lg:col-span-5 h-64 lg:h-[340px] relative">
+              <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="شلوار جین زنانه ائل جین" class="w-full h-full object-cover object-center" />
+              <div class="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-brand-blue via-transparent to-transparent"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="categories" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">دسته‌بندی شلوارهای جین</h2>
+          <div>
+            ${
+              state.selectedCategory
+                ? `<button onclick="window.selectCategory('')" class="text-xs font-bold text-rose-600 hover:underline">حذف فیلتر (${state.selectedCategory})</button>`
+                : `<span class="text-xs text-slate-500">انتخاب سریع بر اساس مدل</span>`
+            }
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
+          ${circleCategories
+            .map(
+              (cat) => `
+            <a href="#newest" onclick="window.selectCategory('${cat}')" class="group bg-white rounded-xl p-3 text-center border transition ${
+                state.selectedCategory === cat
+                  ? "border-blue-600 ring-2 ring-blue-500/30 shadow"
+                  : "border-slate-200/80 hover:border-blue-500 hover:shadow"
+              }">
+              <div class="w-16 h-16 mx-auto rounded-full overflow-hidden bg-slate-100 mb-2.5 ring-2 ring-transparent group-hover:ring-blue-500 transition">
+                <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="${cat}" class="w-full h-full object-cover" />
+              </div>
+              <span class="block text-xs font-bold text-slate-800 group-hover:text-blue-600">${cat}</span>
+            </a>
+          `
+            )
+            .join("")}
+        </div>
+      </section>
+
+      ${renderProductSection({
+        id: "newest",
+        title: "جدیدترین محصولات تولیدی",
+        subtitle: "به‌روزترین مدل‌های جین زنانه آماده ارسال عمده",
+        products: newestProducts,
+      })}
+
+      ${renderProductSection({
+        id: "bestsellers",
+        title: "پرفروش‌ترین‌های ماه",
+        subtitle: "محبوب‌ترین کدها میان همکاران و فروشگاه‌داران",
+        products: bestSellerProducts,
+      })}
+
+      <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="bg-slate-200/70 rounded-2xl p-6 sm:p-8 border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div class="space-y-3 max-w-xl text-center md:text-right">
+            <span class="inline-block bg-brand-navy text-white text-[11px] font-bold px-3 py-1 rounded-full">شبکه اجتماعی برند</span>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900">ائل جین را در اینستاگرام دنبال کنید</h2>
+            <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">
+              مشاهده تن‌خور واقعی محصولات، ویدیوهای معرفی پارچه و دوخت، و اطلاع سریع از شارژ مجدد مدل‌های پرفروش عمده در پیج رسمی ELJEANS.
             </p>
-            <div class="flex flex-wrap items-center gap-3 pt-1">
-              <a href="#newest" class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-xl shadow transition">
-                مشاهده محصولات عمده
-              </a>
-              <a href="tel:02155555555" class="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-semibold text-xs sm:text-sm px-5 py-3 rounded-xl transition">
-                دریافت لیست قیمت
-              </a>
-            </div>
+            <a href="https://instagram.com" target="_blank" class="inline-flex items-center gap-2 bg-brand-navy hover:bg-slate-800 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition">
+              مشاهده صفحه اینستاگرام (@eljeans)
+            </a>
           </div>
-          <div class="lg:col-span-5 h-64 lg:h-[340px] relative">
-            <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="شلوار جین زنانه ائل جین" class="w-full h-full object-cover object-center" />
-            <div class="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-brand-blue via-transparent to-transparent"></div>
+          <div class="w-full md:w-64 bg-white p-3 rounded-xl shadow border border-slate-200 text-center shrink-0">
+            <div class="aspect-square rounded-lg overflow-hidden mb-2">
+              <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="اینستاگرام ائل جین" class="w-full h-full object-cover" />
+            </div>
+            <p class="text-xs font-bold text-slate-800">همراهی بیش از ۵۰ هزار همکار فروش</p>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section id="categories" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div class="flex items-center justify-between mb-5">
-        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">دسته‌بندی شلوارهای جین</h2>
-        <span class="text-xs text-slate-500">انتخاب سریع بر اساس مدل</span>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
-        ${categories
-          .map(
-            (cat) => `
-          <a href="#newest" class="group bg-white rounded-xl p-3 text-center border border-slate-200/80 hover:border-blue-500 hover:shadow transition">
-            <div class="w-16 h-16 mx-auto rounded-full overflow-hidden bg-slate-100 mb-2.5 ring-2 ring-transparent group-hover:ring-blue-500 transition">
-              <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="${cat}" class="w-full h-full object-cover" />
+      <section id="wholesale-guide" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          ${wholesaleFeatures
+            .map(
+              (f) => `
+            <div class="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
+              <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center font-black text-sm mb-3">${f.num}</div>
+              <h3 class="font-bold text-slate-900 text-sm mb-1">${f.title}</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">${f.desc}</p>
             </div>
-            <span class="block text-xs font-bold text-slate-800 group-hover:text-blue-600">${cat}</span>
-          </a>
-        `
-          )
-          .join("")}
-      </div>
-    </section>
+          `
+            )
+            .join("")}
+        </div>
+      </section>
+    </main>
 
-    ${renderSection("newest", "جدیدترین محصولات تولیدی", "به‌روزترین مدل‌های جین زنانه آماده ارسال عمده", newestProducts)}
-    ${renderSection("bestsellers", "پرفروش‌ترین‌های ماه", "محبوب‌ترین کدها میان همکاران و فروشگاه‌داران", bestSellerProducts)}
-
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <div class="bg-slate-200/70 rounded-2xl p-6 sm:p-8 border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-6">
-        <div class="space-y-3 max-w-xl text-center md:text-right">
-          <span class="inline-block bg-brand-navy text-white text-[11px] font-bold px-3 py-1 rounded-full">شبکه اجتماعی برند</span>
-          <h2 class="text-xl sm:text-2xl font-black text-slate-900">ائل جین را در اینستاگرام دنبال کنید</h2>
-          <p class="text-slate-600 text-xs sm:text-sm leading-relaxed">
-            مشاهده تن‌خور واقعی محصولات، ویدیوهای معرفی پارچه و دوخت، و اطلاع سریع از شارژ مجدد مدل‌های پرفروش عمده در پیج رسمی ELJEANS.
+    <footer id="footer" class="bg-brand-navy text-slate-300 mt-10 pt-10 pb-6">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800">
+        <div class="space-y-2.5">
+          <h3 class="text-white text-lg font-black">ELJEANS | ائل جین</h3>
+          <p class="text-xs leading-relaxed text-slate-400">
+            تولیدکننده و پخش‌کننده تخصصی انواع شلوار جین زنانه به‌صورت عمده. تأمین محصولات به‌روز و باکیفیت برای همکاران عزیز در سراسر ایران.
           </p>
-          <a href="https://instagram.com" target="_blank" class="inline-flex items-center gap-2 bg-brand-navy hover:bg-slate-800 text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl transition">
-            مشاهده صفحه اینستاگرام (@eljeans)
-          </a>
         </div>
-        <div class="w-full md:w-64 bg-white p-3 rounded-xl shadow border border-slate-200 text-center shrink-0">
-          <div class="aspect-square rounded-lg overflow-hidden mb-2">
-            <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="اینستاگرام ائل جین" class="w-full h-full object-cover" />
+        <div class="space-y-1.5 text-xs">
+          <h4 class="text-white font-bold text-sm mb-2.5">راه‌های ارتباطی و ثبت سفارش</h4>
+          <p>تلفن واحد فروش عمده: ۰۲۱-۵۵۵۵۵۵۵۵</p>
+          <p>واتساپ و تلگرام استعلام قیمت: ۰۹۱۲۰۰۰۰۰۰۰</p>
+          <p>آدرس دفتر پخش: تهران، بازار بزرگ، سرای پادشاهی</p>
+        </div>
+        <div class="space-y-2.5">
+          <h4 class="text-white font-bold text-sm">نمادها و مجوزها</h4>
+          <div class="inline-block bg-white text-slate-900 rounded-lg px-4 py-2.5 text-xs font-bold">
+            نماد اعتماد الکترونیکی (eNAMAD)
           </div>
-          <p class="text-xs font-bold text-slate-800">همراهی بیش از ۵۰ هزار همکار فروش</p>
         </div>
       </div>
-    </section>
+      <div class="text-center text-xs text-slate-500 pt-5">
+        تمامی حقوق این وب‌سایت متعلق به تولیدی پوشاک ELJEANS می‌باشد.
+      </div>
+    </footer>
 
-    <section id="wholesale-guide" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        ${wholesaleFeatures
-          .map(
-            (f) => `
-          <div class="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
-            <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center font-black text-sm mb-3">${f.num}</div>
-            <h3 class="font-bold text-slate-900 text-sm mb-1">${f.title}</h3>
-            <p class="text-xs text-slate-600 leading-relaxed">${f.desc}</p>
-          </div>
-        `
-          )
-          .join("")}
-      </div>
-    </section>
-  </main>
-
-  <footer id="footer" class="bg-brand-navy text-slate-300 mt-10 pt-10 pb-6">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800">
-      <div class="space-y-2.5">
-        <h3 class="text-white text-lg font-black">ELJEANS | ائل جین</h3>
-        <p class="text-xs leading-relaxed text-slate-400">
-          تولیدکننده و پخش‌کننده تخصصی انواع شلوار جین زنانه به‌صورت عمده. تأمین محصولات به‌روز و باکیفیت برای همکاران عزیز در سراسر ایران.
-        </p>
-      </div>
-      <div class="space-y-1.5 text-xs">
-        <h4 class="text-white font-bold text-sm mb-2.5">راه‌های ارتباطی و ثبت سفارش</h4>
-        <p>تلفن واحد فروش عمده: ۰۲۱-۵۵۵۵۵۵۵۵</p>
-        <p>واتساپ و تلگرام استعلام قیمت: ۰۹۱۲۰۰۰۰۰۰۰</p>
-        <p>آدرس دفتر پخش: تهران، بازار بزرگ، سرای پادشاهی</p>
-      </div>
-      <div class="space-y-2.5">
-        <h4 class="text-white font-bold text-sm">نمادها و مجوزها</h4>
-        <div class="inline-block bg-white text-slate-900 rounded-lg px-4 py-2.5 text-xs font-bold">
-          نماد اعتماد الکترونیکی (eNAMAD)
-        </div>
-      </div>
+    <div id="dynamic-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+      <div id="dynamic-modal-content" class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
     </div>
-    <div class="text-center text-xs text-slate-500 pt-5">
-      تمامی حقوق این وب‌سایت متعلق به تولیدی پوشاک ELJEANS می‌باشد.
-    </div>
-  </footer>
+  `;
 
-  <div id="inquiry-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
-      <div class="flex justify-between items-center border-b pb-2.5">
-        <h3 class="font-extrabold text-slate-900 text-sm">استعلام قیمت عمده محصول</h3>
-        <button id="close-modal-btn" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
-      </div>
-      <p id="modal-product-title" class="text-xs font-bold text-blue-700 bg-blue-50 p-2.5 rounded-lg"></p>
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-semibold text-slate-600 mb-1">نام و نام خانوادگی / نام فروشگاه</label>
-          <input type="text" placeholder="مثال: بوتیک رز - سارا محمدی" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500" />
-        </div>
-        <div>
-          <label class="block font-semibold text-slate-600 mb-1">شماره تماس (واتساپ)</label>
-          <input type="tel" placeholder="۰۹۱۲XXXXXXX" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500" />
-        </div>
-        <div>
-          <label class="block font-semibold text-slate-600 mb-1">تعداد جین درخواستی</label>
-          <select class="w-full border border-slate-300 rounded-lg px-3 py-2">
-            <option>۱ جین (۱۰ عددی)</option>
-            <option>۲ تا ۵ جین</option>
-            <option>بیش از ۵ جین (بنکداری)</option>
-          </select>
-        </div>
-      </div>
-      <div class="flex gap-2.5 pt-1">
-        <button id="submit-inquiry-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs transition">
-          ارسال درخواست استعلام
-        </button>
-        <a href="tel:02155555555" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-4 py-2.5 rounded-lg text-xs transition">
-          تماس مستقیم
-        </a>
-      </div>
-    </div>
-  </div>
-`;
-
-document.getElementById("mobile-menu-btn")?.addEventListener("click", () => {
-  document.getElementById("mobile-menu")?.classList.toggle("hidden");
-});
-
-const modal = document.getElementById("inquiry-modal");
-const titleEl = document.getElementById("modal-product-title");
-
-document.querySelectorAll("[data-open-modal]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    if (titleEl) titleEl.textContent = btn.getAttribute("data-open-modal");
-    modal?.classList.remove("hidden");
-    modal?.classList.add("flex");
+  document.getElementById("mobile-menu-btn")?.addEventListener("click", () => {
+    document.getElementById("mobile-menu")?.classList.toggle("hidden");
   });
-});
 
-const closeModal = () => {
-  modal?.classList.add("hidden");
-  modal?.classList.remove("flex");
+  ["header-search", "mobile-search"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      loadProducts();
+    });
+  });
+
+  if (focusedId) {
+    const el = document.getElementById(focusedId);
+    if (el) {
+      el.focus();
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+    }
+  }
+}
+
+function showModal(html) {
+  const modal = document.getElementById("dynamic-modal");
+  document.getElementById("dynamic-modal-content").innerHTML = html;
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+window.closeModal = () => {
+  const modal = document.getElementById("dynamic-modal");
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
 };
 
-document.getElementById("close-modal-btn")?.addEventListener("click", closeModal);
-document.getElementById("submit-inquiry-btn")?.addEventListener("click", () => {
-  alert("درخواست استعلام قیمت شما ثبت شد. کارشناسان فروش ELJEANS به زودی لیست قیمت را ارسال می‌کنند.");
-  closeModal();
-});
+window.selectCategory = (cat) => {
+  state.selectedCategory = cat;
+  loadProducts();
+};
+
+window.resetFilter = () => {
+  state.selectedCategory = "";
+  state.searchQuery = "";
+  loadProducts();
+};
+
+window.addToCart = addToCart;
+window.logout = logout;
+
+window.openAuthModal = () => {
+  showModal(`
+    <div class="space-y-4 text-xs max-w-md mx-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-extrabold text-sm text-slate-900">ورود یا ثبت‌نام همکاران فروش عمده</h3>
+        <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-lg">
+        <button id="tab-login" type="button" class="py-1.5 rounded-md font-bold bg-white shadow text-slate-900">ورود همکار</button>
+        <button id="tab-register" type="button" class="py-1.5 rounded-md font-bold text-slate-600">ثبت‌نام فروشگاه جدید</button>
+      </div>
+      <form id="auth-form" class="space-y-3">
+        <div id="register-fields" class="hidden space-y-3">
+          <input name="full_name" placeholder="نام و نام خانوادگی" class="w-full border rounded-lg px-3 py-2" />
+          <input name="shop_name" placeholder="نام فروشگاه / بوتیک" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <input name="phone" required placeholder="شماره موبایل (مثال: 09123456789)" class="w-full border rounded-lg px-3 py-2" />
+        <input name="password" type="password" required placeholder="رمز عبور (حداقل ۶ کاراکتر)" class="w-full border rounded-lg px-3 py-2" />
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg">ورود به حساب</button>
+      </form>
+    </div>
+  `);
+
+  let mode = "login";
+  document.getElementById("tab-login").onclick = () => {
+    mode = "login";
+    document.getElementById("register-fields").classList.add("hidden");
+  };
+  document.getElementById("tab-register").onclick = () => {
+    mode = "register";
+    document.getElementById("register-fields").classList.remove("hidden");
+  };
+
+  const authForm = document.getElementById("auth-form");
+  if (authForm) {
+    authForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      try {
+        const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
+        const data = await apiFetch(endpoint, { method: "POST", body: JSON.stringify(payload) });
+        saveAuth(data.token, data.user);
+        window.closeModal();
+        loadProducts();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+  }
+};
+
+window.openCartModal = () => {
+  if (!state.user) {
+    window.openAuthModal();
+    return;
+  }
+  const rows = state.cart
+    .map((c) => {
+      const p = state.products.find((item) => item.id === c.productId);
+      if (!p) return "";
+      return `
+        <div class="flex items-center justify-between border-b py-2.5 text-xs gap-2">
+          <div>
+            <p class="font-bold text-slate-900">${p.title} (کد ${p.code})</p>
+            <p class="text-slate-500">فی هر جین: ${formatToman(p.price_per_pack)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="window.updateCartQty(${p.id}, -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-100 font-bold text-sm">-</button>
+            <span class="font-bold w-10 text-center">${c.qty} جین</span>
+            <button onclick="window.updateCartQty(${p.id}, 1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-emerald-100 font-bold text-sm">+</button>
+          </div>
+          <span class="font-extrabold text-blue-700">${formatToman(c.qty * p.price_per_pack)}</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  const total = state.cart.reduce((sum, c) => {
+    const p = state.products.find((item) => item.id === c.productId);
+    return sum + (p ? p.price_per_pack * c.qty : 0);
+  }, 0);
+
+  showModal(`
+    <div class="space-y-4 text-xs">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-extrabold text-sm">سبد و تکمیل سفارش عمده (${state.user.full_name})</h3>
+        <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      ${rows || `<p class="text-xs text-slate-500 py-6 text-center">سبد سفارش شما خالی است.</p>`}
+      ${
+        total > 0
+          ? `
+          <div class="flex justify-between font-black text-sm pt-1">
+            <span>جمع کل فاکتور عمده:</span>
+            <span class="text-emerald-700">${formatToman(total)}</span>
+          </div>
+
+          <form id="checkout-form" class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border">
+            <p class="font-extrabold text-slate-800">اطلاعات ارسال و تسویه مالی:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input name="city" required placeholder="شهر (مثلاً تهران، تبریز، مشهد)" class="border rounded-lg px-3 py-2 bg-white" />
+              <select name="shipping_method" class="border rounded-lg px-3 py-2 bg-white">
+                <option value="باربری / تیپاکس">ارسال با باربری / تیپاکس</option>
+                <option value="پیک / تحویل حضوری">پیک / تحویل حضوری</option>
+              </select>
+            </div>
+            <input name="address" required placeholder="آدرس کامل فروشگاه یا انبار" class="w-full border rounded-lg px-3 py-2 bg-white" />
+
+            <select id="payment-method-select" name="payment_method" class="w-full border rounded-lg px-3 py-2 bg-white font-bold">
+              <option value="card_receipt">کارت‌به‌کارت / ارسال فیش واریزی</option>
+              <option value="online_gateway">پرداخت آنلاین (درگاه بانکی)</option>
+            </select>
+
+            <div id="card-receipt-box" class="space-y-2 bg-amber-50/80 border border-amber-200 p-2.5 rounded-lg">
+              <p class="text-[11px] text-amber-900 font-bold">حساب تولیدی ELJEANS: ۶۰۳۷-۹۹۷۹-۰۰۰۰-۰۰۰۰ (به‌نام تولیدی ائل جین)</p>
+              <input name="payment_ref" placeholder="شماره پیگیری / ۴ رقم آخر کارت (اختیاری در این مرحله)" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" />
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span>تصویر فیش واریزی:</span>
+                <input type="file" name="receiptFile" accept="image/*" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-xs">
+              ثبت سفارش و ارسال برای تایید
+            </button>
+          </form>
+          `
+          : ""
+      }
+    </div>
+  `);
+
+  const paySelect = document.getElementById("payment-method-select");
+  const receiptBox = document.getElementById("card-receipt-box");
+  paySelect?.addEventListener("change", () => {
+    receiptBox?.classList.toggle("hidden", paySelect.value === "online_gateway");
+  });
+
+  document.getElementById("checkout-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const fd = new FormData(form);
+    const receiptFile = form.receiptFile?.files?.[0];
+
+    try {
+      const receipt_url = receiptFile ? await fileToDataUrl(receiptFile) : "";
+      const res = await apiFetch("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          items: state.cart,
+          city: fd.get("city"),
+          address: fd.get("address"),
+          shipping_method: fd.get("shipping_method"),
+          payment_method: fd.get("payment_method"),
+          payment_ref: fd.get("payment_ref") || "",
+          receipt_url,
+        }),
+      });
+      state.cart = [];
+      saveCart();
+      alert(`${res.message} (شماره سفارش: #${res.orderId})`);
+      await loadProducts();
+      await window.openMyOrdersModal();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+};
+
+window.openMyOrdersModal = async () => {
+  const data = await apiFetch("/api/my-orders");
+  showModal(`
+    <div class="space-y-3 text-xs">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-extrabold text-sm">سابقه سفارش‌ها و وضعیت مالی من</h3>
+        <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <div class="space-y-2.5 max-h-[70vh] overflow-y-auto">
+        ${
+          data.orders
+            .map((o) => {
+              const st = statusLabels[o.status] || statusLabels.pending_approval;
+              const pay = paymentLabels[o.payment_status] || paymentLabels.unpaid;
+              return `
+                <div class="p-3 border rounded-xl bg-slate-50 space-y-2">
+                  <div class="flex flex-wrap justify-between items-center gap-1.5">
+                    <span class="font-extrabold">سفارش #${o.id}</span>
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${pay.color}">${pay.text}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${st.color}">${st.text}</span>
+                    </div>
+                  </div>
+                  <p class="text-slate-600">${o.items.map((i) => `${i.title} (${i.qty} جین)`).join("، ")}</p>
+                  <p class="text-[11px] text-slate-500">ارسال به: ${o.city || "-"} — ${o.address || "-"} (${o.shipping_method || "-"})</p>
+                  <p class="font-bold text-emerald-700">مبلغ کل: ${formatToman(o.total_amount)}</p>
+                  ${
+                    o.payment_status !== "paid"
+                      ? `
+                      <div class="pt-2 border-t flex flex-wrap items-center gap-2">
+                        <input id="pay-ref-${o.id}" value="${o.payment_ref || ""}" placeholder="کد پیگیری واریز..." class="border rounded-lg px-2.5 py-1 bg-white text-[11px] flex-1" />
+                        <button onclick="window.submitOrderPayment(${o.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-bold text-[11px]">
+                          ثبت / تکمیل پرداخت
+                        </button>
+                      </div>
+                      `
+                      : ""
+                  }
+                </div>
+              `;
+            })
+            .join("") || `<p class="text-center text-slate-500 py-6">هنوز سفارشی ثبت نکرده‌اید.</p>`
+        }
+      </div>
+    </div>
+  `);
+};
+
+window.submitOrderPayment = async (orderId) => {
+  const payment_ref = document.getElementById(`pay-ref-${orderId}`)?.value || "";
+  await apiFetch(`/api/orders/${orderId}/pay`, {
+    method: "POST",
+    body: JSON.stringify({ payment_ref }),
+  });
+  alert("اطلاعات پرداخت برای بررسی مدیر ارسال شد.");
+  await window.openMyOrdersModal();
+};
+
+window.openInquiryModal = (title) => {
+  showModal(`
+    <div class="space-y-3 text-xs max-w-md mx-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-extrabold text-sm">استعلام قیمت عمده محصول</h3>
+        <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+      <p class="font-bold text-blue-700 bg-blue-50 p-2 rounded-lg">${title}</p>
+      <form id="inq-form" class="space-y-2.5">
+        <input name="customer_name" required placeholder="نام و نام خانوادگی / نام فروشگاه" class="w-full border rounded-lg px-3 py-2" />
+        <input name="phone" required placeholder="شماره تماس (واتساپ)" class="w-full border rounded-lg px-3 py-2" />
+        <select name="pack_count" class="w-full border rounded-lg px-3 py-2">
+          <option>۱ جین (۱۰ عددی)</option>
+          <option>۲ تا ۵ جین</option>
+          <option>بیش از ۵ جین (بنکداری)</option>
+        </select>
+        <button type="submit" class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-lg">ارسال درخواست استعلام</button>
+      </form>
+    </div>
+  `);
+
+  const inqForm = document.getElementById("inq-form");
+  if (inqForm) {
+    inqForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const payload = Object.fromEntries(new FormData(e.target).entries());
+      payload.product_title = title;
+      await apiFetch("/api/inquiries", { method: "POST", body: JSON.stringify(payload) });
+      alert("درخواست استعلام قیمت ثبت شد.");
+      window.closeModal();
+    };
+  }
+};
+
+window.openAdminModal = async () => {
+  const data = await apiFetch("/api/admin/dashboard");
+  showModal(`
+    <div class="space-y-5 text-xs">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-extrabold text-sm text-brand-navy">پنل مدیریت کامل تولیدی ELJEANS</h3>
+        <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+
+      <form id="add-prod-form" class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border">
+        <p class="font-extrabold text-slate-800">+ افزودن مدل شلوار جدید:</p>
+        <div class="grid grid-cols-2 gap-2">
+          <input name="code" required placeholder="کد کالا (مثلا 15020)" class="border rounded-lg px-2.5 py-1.5 bg-white" />
+          <input name="price_per_pack" type="number" required placeholder="قیمت جین (تومان)" class="border rounded-lg px-2.5 py-1.5 bg-white" />
+        </div>
+        <input name="title" required placeholder="عنوان شلوار (مثلا شلوار جین بگ ذغالی)" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" />
+        <div class="grid grid-cols-2 gap-2">
+          <select name="category" class="border rounded-lg px-2.5 py-1.5 bg-white">
+            ${circleCategories.map((c) => `<option>${c}</option>`).join("")}
+          </select>
+          <input name="stock_packs" type="number" value="20" placeholder="موجودی (جین)" class="border rounded-lg px-2.5 py-1.5 bg-white" />
+        </div>
+        <div class="flex items-center justify-between gap-2 bg-white border rounded-lg px-2.5 py-1.5">
+          <label class="text-slate-600 font-semibold">انتخاب عکس محصول:</label>
+          <input type="file" name="imageFile" accept="image/*" class="text-[11px]" />
+        </div>
+        <button type="submit" class="w-full bg-brand-navy hover:bg-blue-700 text-white font-bold py-2 rounded-lg">ذخیره محصول جدید</button>
+      </form>
+
+      <div>
+        <p class="font-extrabold text-slate-800 mb-2">ویرایش قیمت، موجودی و عکس محصولات (${data.products.length} مدل):</p>
+        <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+          ${data.products
+            .map(
+              (p) => `
+            <div class="p-2.5 border rounded-xl bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <img src="${p.image_url}" onerror="this.src='${FALLBACK_SVG}'" class="w-11 h-14 object-cover rounded-lg border" />
+                <div>
+                  <p class="font-bold text-slate-900">${p.title} <span class="text-blue-600">(کد ${p.code})</span></p>
+                  <div class="flex items-center gap-2 mt-1">
+                    <input id="price-${p.id}" type="number" value="${p.price_per_pack}" class="w-28 border rounded px-2 py-1 text-[11px]" title="قیمت جین" />
+                    <input id="stock-${p.id}" type="number" value="${p.stock_packs}" class="w-16 border rounded px-2 py-1 text-[11px]" title="موجودی" />
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg font-bold text-[11px]">
+                  تغییر عکس
+                  <input type="file" accept="image/*" class="hidden" onchange="window.changeProductPhoto(${p.id}, this.files[0])" />
+                </label>
+                <button onclick="window.saveProductEdit(${p.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg font-bold text-[11px]">
+                  ثبت قیمت
+                </button>
+                <button onclick="window.deleteProduct(${p.id})" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-2 py-1.5 rounded-lg font-bold text-[11px]">
+                  حذف
+                </button>
+              </div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <div>
+        <p class="font-extrabold text-slate-800 mb-2">سفارش‌های عمده و تایید مالی (${data.orders.length}):</p>
+        <div class="space-y-2 max-h-56 overflow-y-auto">
+          ${
+            data.orders
+              .map((o) => {
+                const pay = paymentLabels[o.payment_status] || paymentLabels.unpaid;
+                return `
+                  <div class="p-3 border rounded-xl bg-white space-y-2">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                      <div>
+                        <p class="font-bold">#${o.id} - ${o.customer_name} (${o.phone})</p>
+                        <p class="text-[11px] text-slate-500">${o.city || "-"} — ${o.address || "-"}</p>
+                        <p class="text-emerald-700 font-bold">${formatToman(o.total_amount)} ${
+                          o.payment_ref ? `| کد پیگیری: ${o.payment_ref}` : ""
+                        }</p>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${pay.color}">${pay.text}</span>
+                    </div>
+                    ${
+                      o.receipt_url
+                        ? `<img src="${o.receipt_url}" alt="فیش واریزی" class="w-24 h-24 object-cover rounded-lg border" />`
+                        : ""
+                    }
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      <select onchange="window.updateOrderStatus(${o.id}, { payment_status: this.value })" class="border rounded-lg px-2 py-1 text-[11px] bg-slate-50">
+                        <option value="unpaid" ${o.payment_status === "unpaid" ? "selected" : ""}>مالی: پرداخت نشده</option>
+                        <option value="awaiting_verification" ${o.payment_status === "awaiting_verification" ? "selected" : ""}>مالی: در انتظار تایید فیش</option>
+                        <option value="paid" ${o.payment_status === "paid" ? "selected" : ""}>مالی: تایید شده (پرداخت شد)</option>
+                        <option value="failed" ${o.payment_status === "failed" ? "selected" : ""}>مالی: رد شده</option>
+                      </select>
+                      <select onchange="window.updateOrderStatus(${o.id}, { status: this.value })" class="border rounded-lg px-2 py-1 text-[11px] bg-slate-50">
+                        <option value="pending_payment" ${o.status === "pending_payment" ? "selected" : ""}>سفارش: در انتظار پرداخت</option>
+                        <option value="pending_approval" ${o.status === "pending_approval" ? "selected" : ""}>سفارش: در انتظار تایید</option>
+                        <option value="approved" ${o.status === "approved" ? "selected" : ""}>سفارش: تایید و آماده‌سازی</option>
+                        <option value="shipped" ${o.status === "shipped" ? "selected" : ""}>سفارش: ارسال شد</option>
+                        <option value="cancelled" ${o.status === "cancelled" ? "selected" : ""}>سفارش: لغو شده</option>
+                      </select>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("") || `<p class="text-slate-400">سفارشی ثبت نشده است.</p>`
+          }
+        </div>
+      </div>
+    </div>
+  `);
+
+  const addForm = document.getElementById("add-prod-form");
+  if (addForm) {
+    addForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const fd = new FormData(form);
+      const file = form.imageFile?.files?.[0];
+
+      try {
+        const image_url = file ? await fileToDataUrl(file) : "";
+        await apiFetch("/api/admin/products", {
+          method: "POST",
+          body: JSON.stringify({
+            code: fd.get("code"),
+            title: fd.get("title"),
+            category: fd.get("category"),
+            price_per_pack: fd.get("price_per_pack"),
+            stock_packs: fd.get("stock_packs"),
+            image_url,
+          }),
+        });
+
+        alert("محصول جدید با عکس ذخیره شد.");
+        await window.openAdminModal();
+        await loadProducts();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+  }
+};
+
+window.changeProductPhoto = async (id, file) => {
+  if (!file) return;
+  try {
+    const imageUrl = await fileToDataUrl(file);
+    await apiFetch(`/api/admin/products/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ image_url: imageUrl }),
+    });
+    alert("عکس محصول با موفقیت تغییر کرد.");
+    await window.openAdminModal();
+    await loadProducts();
+  } catch (err) {
+    alert(err.message || "خطا در تغییر عکس");
+  }
+};
+
+window.saveProductEdit = async (id) => {
+  const price = document.getElementById(`price-${id}`)?.value;
+  const stock = document.getElementById(`stock-${id}`)?.value;
+  await apiFetch(`/api/admin/products/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ price_per_pack: price, stock_packs: stock }),
+  });
+  alert("قیمت و موجودی به‌روز شد.");
+  await loadProducts();
+};
+
+window.deleteProduct = async (id) => {
+  if (!confirm("این محصول حذف شود؟")) return;
+  await apiFetch(`/api/admin/products/${id}`, { method: "DELETE" });
+  await window.openAdminModal();
+  await loadProducts();
+};
+
+window.updateOrderStatus = async (orderId, patch) => {
+  await apiFetch(`/api/admin/orders/${orderId}/status`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  alert("وضعیت سفارش به‌روزرسانی شد.");
+  await window.openAdminModal();
+};
+
+loadProducts();
