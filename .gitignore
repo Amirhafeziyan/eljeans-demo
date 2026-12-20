@@ -1,2 +1,6 @@
 .vercel
 .env*
+/server/.jwt-secret
+/server/eljeans-db.json
+/server/private-receipts/
+/uploads/

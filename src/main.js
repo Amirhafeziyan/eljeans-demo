@@ -11,8 +11,7 @@ const FALLBACK_SVG =
       <path d="M135 90 L265 90 L285 430 L215 430 L200 220 L185 430 L115 430 Z" fill="#1e3a8a"/>
       <text x="200" y="470" font-family="sans-serif" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="bold">ELJEANS DENIM</text>
     </svg>
-  `);
-
+  `);          
 const circleCategories = [
   "شلوار بگ",
   "شلوار نیم‌بگ",
@@ -32,10 +31,12 @@ const wholesaleFeatures = [
 ];
 
 const statusLabels = {
-  pending_payment: { text: "در انتظار پرداخت / فیش", color: "bg-amber-100 text-amber-800" },
-  pending_approval: { text: "در انتظار تایید مدیر", color: "bg-sky-100 text-sky-800" },
+  pending_admin_approval: { text: "در انتظار تایید سفارش توسط مدیر", color: "bg-violet-100 text-violet-800" },
+  pending_payment: { text: "تایید مدیر شد؛ در انتظار پرداخت", color: "bg-amber-100 text-amber-800" },
+  pending_approval: { text: "پرداخت ارسال شد؛ در انتظار تایید مدیر", color: "bg-sky-100 text-sky-800" },
   approved: { text: "تایید شده / در حال آماده‌سازی", color: "bg-blue-100 text-blue-800" },
   shipped: { text: "ارسال شد", color: "bg-emerald-100 text-emerald-800" },
+  delivered: { text: "تحویل مشتری شد", color: "bg-emerald-100 text-emerald-800" },
   cancelled: { text: "لغو شده", color: "bg-rose-100 text-rose-800" },
 };
 
@@ -46,14 +47,32 @@ const paymentLabels = {
   failed: { text: "رد شده / ناموفق", color: "bg-slate-200 text-slate-800" },
 };
 
+function readCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("eljeans_cart") || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.flatMap((item) => {
+      const productId = Number(item?.productId ?? item?.product_id ?? item?.id);
+      const qty = Number(item?.qty);
+      return Number.isSafeInteger(productId) && productId > 0 &&
+        Number.isSafeInteger(qty) && qty > 0
+        ? [{ productId, qty }]
+        : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 let state = {
   token: localStorage.getItem("eljeans_token") || "",
   user: JSON.parse(localStorage.getItem("eljeans_user") || "null"),
   products: [],
-  cart: JSON.parse(localStorage.getItem("eljeans_cart") || "[]"),
+  cart: readCart(),
   selectedCategory: "",
   searchQuery: "",
 };
+const adminReceiptObjectUrls = new Set();
 
 function saveAuth(token, user) {
   state.token = token;
@@ -78,6 +97,16 @@ function formatToman(num) {
   return Number(num || 0).toLocaleString("fa-IR") + " تومان";
 }
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]);
+}
+
 async function apiFetch(url, options = {}) {
   const isFormData = options.body instanceof FormData;
   const headers = {
@@ -86,18 +115,42 @@ async function apiFetch(url, options = {}) {
   };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
   const res = await fetch(url, { ...options, headers });
-  const data = await res.json();
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    await res.text();
+    throw new Error(
+      res.status === 404
+        ? "مسیر API پیدا نشد؛ سرور را راه‌اندازی مجدد کنید."
+        : "سرور پاسخ معتبر نداد؛ اتصال سرور را بررسی کنید."
+    );
+  }
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error("پاسخ سرور قابل پردازش نیست؛ دوباره تلاش کنید.");
+  }
   if (!res.ok) throw new Error(data.error || "خطا در ارتباط با سرور");
   return data;
 }
 
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+async function apiFetchBlob(url) {
+  const headers = {};
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    const data = await res.json();
+    throw new Error(data.error || "خطا در دریافت فایل");
+  }
+  const objectUrl = URL.createObjectURL(await res.blob());
+  adminReceiptObjectUrls.add(objectUrl);
+  return objectUrl;
+}
+
+function uploadFile(url, file, fieldName) {
+  const formData = new FormData();
+  formData.append(fieldName, file);
+  return apiFetch(url, { method: "POST", body: formData });
 }
 
 async function loadProducts() {
@@ -118,7 +171,7 @@ function addToCart(productId) {
     window.openAuthModal();
     return;
   }
-  const existing = state.cart.find((c) => c.productId === productId);
+  const existing = state.cart.find((c) => Number(c.productId) === Number(productId));
   if (existing) {
     existing.qty += 1;
   } else {
@@ -129,7 +182,7 @@ function addToCart(productId) {
 }
 
 window.updateCartQty = (productId, delta) => {
-  const idx = state.cart.findIndex((c) => c.productId === productId);
+  const idx = state.cart.findIndex((c) => Number(c.productId) === Number(productId));
   if (idx === -1) return;
   state.cart[idx].qty += delta;
   if (state.cart[idx].qty <= 0) {
@@ -266,15 +319,25 @@ function renderApp(focusedId = null) {
 
             ${
               state.user
-                ? `<button onclick="window.openCartModal()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 h-9 rounded-lg flex items-center gap-1.5">
+                ? `<button onclick="window.openAccountModal()" aria-label="حساب کاربری" title="حساب کاربری" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-emerald-300 flex items-center justify-center">
+                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                       <circle cx="12" cy="8" r="3.5"></circle>
+                       <path stroke-linecap="round" d="M5 20c.7-3.5 3.2-5.3 7-5.3s6.3 1.8 7 5.3"></path>
+                     </svg>
+                   </button>
+                   <button onclick="window.openCartModal()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 h-9 rounded-lg flex items-center gap-1.5">
                      <span>سبد</span>
                      <span class="bg-blue-600 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">${cartCount}</span>
                    </button>
                    <button onclick="window.logout()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 h-9 rounded-lg">
                      خروج
                    </button>`
-                : `<button onclick="window.openAuthModal()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3.5 h-9 rounded-lg transition whitespace-nowrap flex items-center">
-                     ورود / ثبت‌نام همکار
+                : `<button onclick="window.openAuthModal()" aria-label="ورود یا ثبت‌نام" title="ورود یا ثبت‌نام" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3.5 h-9 rounded-lg transition whitespace-nowrap flex items-center gap-2">
+                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                       <circle cx="12" cy="8" r="3.5"></circle>
+                       <path stroke-linecap="round" d="M5 20c.7-3.5 3.2-5.3 7-5.3s6.3 1.8 7 5.3"></path>
+                     </svg>
+                     <span>ورود / ثبت‌نام همکار</span>
                    </button>`
             }
           </div>
@@ -289,7 +352,8 @@ function renderApp(focusedId = null) {
         <a href="#bestsellers" class="block py-1.5 text-slate-300">پرفروش‌ترین محصولات</a>
         ${
           state.user
-            ? `<button onclick="window.openMyOrdersModal()" class="block py-1.5 text-emerald-300 font-bold">سفارش‌های من</button>`
+            ? `<button onclick="window.openAccountModal()" class="block py-1.5 text-emerald-300 font-bold">حساب کاربری من</button>
+               <button onclick="window.openMyOrdersModal()" class="block py-1.5 text-emerald-300 font-bold">سفارش‌های من</button>`
             : ""
         }
         ${
@@ -299,8 +363,10 @@ function renderApp(focusedId = null) {
         }
       </div>
     </header>
+   
 
     <main>
+    
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         <div class="relative rounded-2xl overflow-hidden bg-gradient-to-l from-brand-navy via-brand-blue to-slate-800 text-white shadow-lg">
           <div class="grid grid-cols-1 lg:grid-cols-12 items-center min-h-[340px]">
@@ -330,7 +396,7 @@ function renderApp(focusedId = null) {
           </div>
         </div>
       </section>
-
+          
       <section id="categories" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div class="flex items-center justify-between mb-5">
           <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">دسته‌بندی شلوارهای جین</h2>
@@ -492,6 +558,8 @@ window.closeModal = () => {
   const modal = document.getElementById("dynamic-modal");
   modal.classList.add("hidden");
   modal.classList.remove("flex");
+  for (const objectUrl of adminReceiptObjectUrls) URL.revokeObjectURL(objectUrl);
+  adminReceiptObjectUrls.clear();
 };
 
 window.selectCategory = (cat) => {
@@ -559,15 +627,30 @@ window.openAuthModal = () => {
   }
 };
 
-window.openCartModal = () => {
+window.openCartModal = async () => {
   if (!state.user) {
     window.openAuthModal();
     return;
   }
+
+  let catalog;
+  try {
+    catalog = (await apiFetch("/api/products")).products || [];
+  } catch (err) {
+    alert(err.message);
+    return;
+  }
+  const productsById = new Map(catalog.map((product) => [Number(product.id), product]));
+  const oldCartLength = state.cart.length;
+  state.cart = state.cart.filter((item) => productsById.has(Number(item.productId)));
+  if (state.cart.length !== oldCartLength) {
+    saveCart();
+    alert("محصولی از سبد حذف شده یا دیگر موجود نیست؛ سبد خرید به‌روزرسانی شد.");
+  }
+
   const rows = state.cart
     .map((c) => {
-      const p = state.products.find((item) => item.id === c.productId);
-      if (!p) return "";
+      const p = productsById.get(Number(c.productId));
       return `
         <div class="flex items-center justify-between border-b py-2.5 text-xs gap-2">
           <div>
@@ -586,8 +669,8 @@ window.openCartModal = () => {
     .join("");
 
   const total = state.cart.reduce((sum, c) => {
-    const p = state.products.find((item) => item.id === c.productId);
-    return sum + (p ? p.price_per_pack * c.qty : 0);
+    const p = productsById.get(Number(c.productId));
+    return sum + p.price_per_pack * c.qty;
   }, 0);
 
   showModal(`
@@ -606,7 +689,7 @@ window.openCartModal = () => {
           </div>
 
           <form id="checkout-form" class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border">
-            <p class="font-extrabold text-slate-800">اطلاعات ارسال و تسویه مالی:</p>
+            <p class="font-extrabold text-slate-800">اطلاعات ارسال سفارش:</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input name="city" required placeholder="شهر (مثلاً تهران، تبریز، مشهد)" class="border rounded-lg px-3 py-2 bg-white" />
               <select name="shipping_method" class="border rounded-lg px-3 py-2 bg-white">
@@ -615,23 +698,8 @@ window.openCartModal = () => {
               </select>
             </div>
             <input name="address" required placeholder="آدرس کامل فروشگاه یا انبار" class="w-full border rounded-lg px-3 py-2 bg-white" />
-
-            <select id="payment-method-select" name="payment_method" class="w-full border rounded-lg px-3 py-2 bg-white font-bold">
-              <option value="card_receipt">کارت‌به‌کارت / ارسال فیش واریزی</option>
-              <option value="online_gateway">پرداخت آنلاین (درگاه بانکی)</option>
-            </select>
-
-            <div id="card-receipt-box" class="space-y-2 bg-amber-50/80 border border-amber-200 p-2.5 rounded-lg">
-              <p class="text-[11px] text-amber-900 font-bold">حساب تولیدی ELJEANS: ۶۰۳۷-۹۹۷۹-۰۰۰۰-۰۰۰۰ (به‌نام تولیدی ائل جین)</p>
-              <input name="payment_ref" placeholder="شماره پیگیری / ۴ رقم آخر کارت (اختیاری در این مرحله)" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" />
-              <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span>تصویر فیش واریزی:</span>
-                <input type="file" name="receiptFile" accept="image/*" />
-              </div>
-            </div>
-
             <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-xs">
-              ثبت سفارش و ارسال برای تایید
+              ثبت سفارش برای تایید مدیر
             </button>
           </form>
           `
@@ -640,20 +708,11 @@ window.openCartModal = () => {
     </div>
   `);
 
-  const paySelect = document.getElementById("payment-method-select");
-  const receiptBox = document.getElementById("card-receipt-box");
-  paySelect?.addEventListener("change", () => {
-    receiptBox?.classList.toggle("hidden", paySelect.value === "online_gateway");
-  });
-
   document.getElementById("checkout-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const form = e.target;
-    const fd = new FormData(form);
-    const receiptFile = form.receiptFile?.files?.[0];
+    const fd = new FormData(e.target);
 
     try {
-      const receipt_url = receiptFile ? await fileToDataUrl(receiptFile) : "";
       const res = await apiFetch("/api/orders", {
         method: "POST",
         body: JSON.stringify({
@@ -661,9 +720,6 @@ window.openCartModal = () => {
           city: fd.get("city"),
           address: fd.get("address"),
           shipping_method: fd.get("shipping_method"),
-          payment_method: fd.get("payment_method"),
-          payment_ref: fd.get("payment_ref") || "",
-          receipt_url,
         }),
       });
       state.cart = [];
@@ -673,6 +729,9 @@ window.openCartModal = () => {
       await window.openMyOrdersModal();
     } catch (err) {
       alert(err.message);
+      if (err.message.includes("سبد را بروزرسانی کنید")) {
+        await window.openCartModal();
+      }
     }
   });
 };
@@ -704,12 +763,19 @@ window.openMyOrdersModal = async () => {
                   <p class="text-[11px] text-slate-500">ارسال به: ${o.city || "-"} — ${o.address || "-"} (${o.shipping_method || "-"})</p>
                   <p class="font-bold text-emerald-700">مبلغ کل: ${formatToman(o.total_amount)}</p>
                   ${
-                    o.payment_status !== "paid"
+                    o.status === "pending_admin_approval"
+                      ? `<p class="rounded-lg bg-violet-50 p-2 text-violet-800">سفارش شما ثبت شده و پس از تایید مدیر، امکان پرداخت فعال می‌شود.</p>`
+                      : o.status === "pending_payment"
                       ? `
-                      <div class="pt-2 border-t flex flex-wrap items-center gap-2">
-                        <input id="pay-ref-${o.id}" value="${o.payment_ref || ""}" placeholder="کد پیگیری واریز..." class="border rounded-lg px-2.5 py-1 bg-white text-[11px] flex-1" />
+                      <div class="pt-2 border-t space-y-2">
+                        <p class="rounded-lg bg-amber-50 p-2 text-amber-900">سفارش تایید شد. مبلغ را به حساب تولیدی واریز و اطلاعات پرداخت را ارسال کنید.</p>
+                        <p class="font-bold text-amber-900">حساب تولیدی ELJEANS: ۶۰۳۷-۹۹۷۹-۰۰۰۰-۰۰۰۰</p>
+                        <input id="pay-ref-${o.id}" placeholder="شماره پیگیری واریز" class="w-full border rounded-lg px-2.5 py-1.5 bg-white text-[11px]" />
+                        <label class="block text-[11px]">تصویر رسید (اختیاری)
+                          <input id="pay-file-${o.id}" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" />
+                        </label>
                         <button onclick="window.submitOrderPayment(${o.id})" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-bold text-[11px]">
-                          ثبت / تکمیل پرداخت
+                          ارسال پرداخت برای تایید مدیر
                         </button>
                       </div>
                       `
@@ -725,14 +791,93 @@ window.openMyOrdersModal = async () => {
   `);
 };
 
+window.openAccountModal = async () => {
+  if (!state.user) {
+    window.openAuthModal();
+    return;
+  }
+  try {
+    const user = state.user;
+    const { orders } = await apiFetch("/api/my-orders");
+    const recentOrders = orders.slice(0, 3);
+
+    showModal(`
+      <div class="space-y-4 text-xs">
+        <div class="flex justify-between items-center border-b pb-2">
+          <h3 class="font-extrabold text-sm">حساب کاربری من</h3>
+          <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div class="rounded-xl border bg-slate-50 p-3">
+            <p class="text-slate-500">نام و نام خانوادگی</p>
+            <p class="mt-1 font-bold">${escapeHtml(user.full_name)}</p>
+          </div>
+          <div class="rounded-xl border bg-slate-50 p-3">
+            <p class="text-slate-500">نام فروشگاه</p>
+            <p class="mt-1 font-bold">${escapeHtml(user.shop_name || "ثبت نشده")}</p>
+          </div>
+          <div class="rounded-xl border bg-slate-50 p-3">
+            <p class="text-slate-500">شماره موبایل</p>
+            <p class="mt-1 font-bold" dir="ltr">${escapeHtml(user.phone)}</p>
+          </div>
+          <div class="rounded-xl border bg-slate-50 p-3">
+            <p class="text-slate-500">نوع حساب</p>
+            <p class="mt-1 font-bold">${user.role === "admin" ? "مدیر" : "مشتری"}</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-between border-b pb-2">
+          <h4 class="font-extrabold">سفارش‌های اخیر</h4>
+          <span class="text-slate-500">مجموع ${orders.length} سفارش</span>
+        </div>
+        <div class="space-y-2">
+          ${
+            recentOrders.map((order) => {
+              const status = statusLabels[order.status] || statusLabels.pending_admin_approval;
+              const payment = paymentLabels[order.payment_status] || paymentLabels.unpaid;
+              return `
+                <div class="rounded-xl border bg-white p-3 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <strong>سفارش #${order.id}</strong>
+                    <span class="rounded-full px-2 py-0.5 font-bold ${status.color}">${status.text}</span>
+                  </div>
+                  <p class="text-slate-600">${order.items.map((item) =>
+                    `${escapeHtml(item.title)} (${escapeHtml(item.qty)} جین)`
+                  ).join("، ")}</p>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-emerald-700">${formatToman(order.total_amount)}</span>
+                    <span class="text-slate-600">${payment.text}</span>
+                  </div>
+                </div>
+              `;
+            }).join("") || `<p class="rounded-xl bg-slate-50 p-4 text-center text-slate-500">هنوز سفارشی ثبت نکرده‌اید.</p>`
+          }
+        </div>
+        <button onclick="window.openMyOrdersModal()" class="w-full rounded-lg bg-blue-600 py-2.5 font-bold text-white hover:bg-blue-700">
+          مشاهده همه سفارش‌ها و وضعیت پرداخت
+        </button>
+      </div>
+    `);
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
 window.submitOrderPayment = async (orderId) => {
   const payment_ref = document.getElementById(`pay-ref-${orderId}`)?.value || "";
-  await apiFetch(`/api/orders/${orderId}/pay`, {
-    method: "POST",
-    body: JSON.stringify({ payment_ref }),
-  });
-  alert("اطلاعات پرداخت برای بررسی مدیر ارسال شد.");
-  await window.openMyOrdersModal();
+  const receipt = document.getElementById(`pay-file-${orderId}`)?.files?.[0];
+  const paymentData = new FormData();
+  paymentData.append("payment_ref", payment_ref);
+  if (receipt) paymentData.append("receipt", receipt);
+  try {
+    await apiFetch(`/api/orders/${orderId}/pay`, {
+      method: "POST",
+      body: paymentData,
+    });
+    alert("اطلاعات پرداخت برای بررسی مدیر ارسال شد.");
+    await window.openMyOrdersModal();
+  } catch (err) {
+    alert(err.message);
+  }
 };
 
 window.openInquiryModal = (title) => {
@@ -771,11 +916,29 @@ window.openInquiryModal = (title) => {
 
 window.openAdminModal = async () => {
   const data = await apiFetch("/api/admin/dashboard");
+  const pendingOrderCount = data.orders.filter(o => o.status === "pending_admin_approval").length;
+  const pendingPaymentCount = data.orders.filter(o => o.status === "pending_approval").length;
+  const preparingCount = data.orders.filter(o => o.status === "approved").length;
   showModal(`
     <div class="space-y-5 text-xs">
       <div class="flex justify-between items-center border-b pb-2">
         <h3 class="font-extrabold text-sm text-brand-navy">پنل مدیریت کامل تولیدی ELJEANS</h3>
         <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="rounded-xl border border-violet-200 bg-violet-50 p-3 text-center">
+          <strong class="block text-lg text-violet-800">${pendingOrderCount}</strong>
+          <span>منتظر تایید سفارش</span>
+        </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center">
+          <strong class="block text-lg text-amber-800">${pendingPaymentCount}</strong>
+          <span>منتظر تایید پرداخت</span>
+        </div>
+        <div class="rounded-xl border border-blue-200 bg-blue-50 p-3 text-center">
+          <strong class="block text-lg text-blue-800">${preparingCount}</strong>
+          <span>در حال آماده‌سازی</span>
+        </div>
       </div>
 
       <form id="add-prod-form" class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border">
@@ -835,43 +998,66 @@ window.openAdminModal = async () => {
       </div>
 
       <div>
-        <p class="font-extrabold text-slate-800 mb-2">سفارش‌های عمده و تایید مالی (${data.orders.length}):</p>
+        <p class="font-extrabold text-slate-800 mb-2">مدیریت سفارش‌ها (${data.orders.length}):</p>
         <div class="space-y-2 max-h-56 overflow-y-auto">
           ${
             data.orders
               .map((o) => {
                 const pay = paymentLabels[o.payment_status] || paymentLabels.unpaid;
+                const status = statusLabels[o.status] || statusLabels.pending_admin_approval;
                 return `
                   <div class="p-3 border rounded-xl bg-white space-y-2">
                     <div class="flex flex-wrap justify-between items-center gap-2">
                       <div>
                         <p class="font-bold">#${o.id} - ${o.customer_name} (${o.phone})</p>
                         <p class="text-[11px] text-slate-500">${o.city || "-"} — ${o.address || "-"}</p>
+                        <p class="text-[11px] text-slate-500">روش ارسال: ${o.shipping_method || "-"}</p>
                         <p class="text-emerald-700 font-bold">${formatToman(o.total_amount)} ${
                           o.payment_ref ? `| کد پیگیری: ${o.payment_ref}` : ""
                         }</p>
                       </div>
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${pay.color}">${pay.text}</span>
+                      <div class="flex flex-col items-end gap-1">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${status.color}">${status.text}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${pay.color}">${pay.text}</span>
+                      </div>
                     </div>
+                    <p class="text-[11px] text-slate-600">${o.items.map((item) => `${item.title} (${item.qty} جین)`).join("، ")}</p>
                     ${
                       o.receipt_url
-                        ? `<img src="${o.receipt_url}" alt="فیش واریزی" class="w-24 h-24 object-cover rounded-lg border" />`
+                          ? `<img ${o.receipt_url.startsWith("/api/admin/order-receipts/")
+                            ? `data-private-receipt="${o.receipt_url}"`
+                            : `src="${o.receipt_url}"`} alt="فیش واریزی" class="w-24 h-24 object-cover rounded-lg border" />`
                         : ""
                     }
                     <div class="flex flex-wrap items-center gap-2 pt-1">
-                      <select onchange="window.updateOrderStatus(${o.id}, { payment_status: this.value })" class="border rounded-lg px-2 py-1 text-[11px] bg-slate-50">
-                        <option value="unpaid" ${o.payment_status === "unpaid" ? "selected" : ""}>مالی: پرداخت نشده</option>
-                        <option value="awaiting_verification" ${o.payment_status === "awaiting_verification" ? "selected" : ""}>مالی: در انتظار تایید فیش</option>
-                        <option value="paid" ${o.payment_status === "paid" ? "selected" : ""}>مالی: تایید شده (پرداخت شد)</option>
-                        <option value="failed" ${o.payment_status === "failed" ? "selected" : ""}>مالی: رد شده</option>
-                      </select>
-                      <select onchange="window.updateOrderStatus(${o.id}, { status: this.value })" class="border rounded-lg px-2 py-1 text-[11px] bg-slate-50">
-                        <option value="pending_payment" ${o.status === "pending_payment" ? "selected" : ""}>سفارش: در انتظار پرداخت</option>
-                        <option value="pending_approval" ${o.status === "pending_approval" ? "selected" : ""}>سفارش: در انتظار تایید</option>
-                        <option value="approved" ${o.status === "approved" ? "selected" : ""}>سفارش: تایید و آماده‌سازی</option>
-                        <option value="shipped" ${o.status === "shipped" ? "selected" : ""}>سفارش: ارسال شد</option>
-                        <option value="cancelled" ${o.status === "cancelled" ? "selected" : ""}>سفارش: لغو شده</option>
-                      </select>
+                      ${
+                        o.status === "pending_admin_approval"
+                          ? `<button onclick="window.updateOrderStatus(${o.id}, { status: 'pending_payment' })" class="rounded-lg bg-violet-600 px-3 py-1.5 font-bold text-white">تایید سفارش و ارسال برای پرداخت</button>
+                             <button onclick="window.updateOrderStatus(${o.id}, { status: 'cancelled' })" class="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700">رد و لغو سفارش</button>`
+                          : ""
+                      }
+                      ${
+                        o.status === "pending_approval" && o.payment_status === "awaiting_verification"
+                          ? `<button onclick="window.updateOrderStatus(${o.id}, { payment_status: 'paid' })" class="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white">تایید پرداخت و شروع آماده‌سازی</button>
+                             <button onclick="window.updateOrderStatus(${o.id}, { payment_status: 'failed' })" class="rounded-lg bg-amber-100 px-3 py-1.5 font-bold text-amber-800">رد پرداخت و درخواست اصلاح</button>
+                             <button onclick="window.updateOrderStatus(${o.id}, { status: 'cancelled' })" class="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700">لغو سفارش</button>`
+                          : ""
+                      }
+                      ${
+                        o.status === "pending_payment"
+                          ? `<button onclick="window.updateOrderStatus(${o.id}, { status: 'cancelled' })" class="rounded-lg bg-rose-100 px-3 py-1.5 font-bold text-rose-700">لغو سفارش</button>`
+                          : ""
+                      }
+                      ${
+                        o.status === "approved"
+                          ? `<button onclick="window.updateOrderStatus(${o.id}, { status: 'shipped' })" class="rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white">ثبت ارسال سفارش</button>`
+                          : ""
+                      }
+                      ${
+                        o.status === "shipped"
+                          ? `<button onclick="window.updateOrderStatus(${o.id}, { status: 'delivered' })" class="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white">ثبت تحویل به مشتری</button>`
+                          : ""
+                      }
                     </div>
                   </div>
                 `;
@@ -883,6 +1069,14 @@ window.openAdminModal = async () => {
     </div>
   `);
 
+  document.querySelectorAll("[data-private-receipt]").forEach(async (image) => {
+    try {
+      image.src = await apiFetchBlob(image.dataset.privateReceipt);
+    } catch {
+      image.alt = "دریافت رسید ناموفق بود";
+    }
+  });
+
   const addForm = document.getElementById("add-prod-form");
   if (addForm) {
     addForm.onsubmit = async (e) => {
@@ -892,7 +1086,9 @@ window.openAdminModal = async () => {
       const file = form.imageFile?.files?.[0];
 
       try {
-        const image_url = file ? await fileToDataUrl(file) : "";
+        const uploaded = file
+          ? await uploadFile("/api/admin/upload", file, "image")
+          : null;
         await apiFetch("/api/admin/products", {
           method: "POST",
           body: JSON.stringify({
@@ -901,7 +1097,7 @@ window.openAdminModal = async () => {
             category: fd.get("category"),
             price_per_pack: fd.get("price_per_pack"),
             stock_packs: fd.get("stock_packs"),
-            image_url,
+            image_url: uploaded?.imageUrl || "",
           }),
         });
 
@@ -918,7 +1114,7 @@ window.openAdminModal = async () => {
 window.changeProductPhoto = async (id, file) => {
   if (!file) return;
   try {
-    const imageUrl = await fileToDataUrl(file);
+    const { imageUrl } = await uploadFile("/api/admin/upload", file, "image");
     await apiFetch(`/api/admin/products/${id}`, {
       method: "PUT",
       body: JSON.stringify({ image_url: imageUrl }),
@@ -934,28 +1130,42 @@ window.changeProductPhoto = async (id, file) => {
 window.saveProductEdit = async (id) => {
   const price = document.getElementById(`price-${id}`)?.value;
   const stock = document.getElementById(`stock-${id}`)?.value;
-  await apiFetch(`/api/admin/products/${id}`, {
-    method: "PUT",
-    body: JSON.stringify({ price_per_pack: price, stock_packs: stock }),
-  });
-  alert("قیمت و موجودی به‌روز شد.");
-  await loadProducts();
+  try {
+    await apiFetch(`/api/admin/products/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ price_per_pack: price, stock_packs: stock }),
+    });
+    alert("قیمت و موجودی به‌روز شد.");
+    await window.openAdminModal();
+    await loadProducts();
+  } catch (err) {
+    alert(err.message);
+  }
 };
 
 window.deleteProduct = async (id) => {
   if (!confirm("این محصول حذف شود؟")) return;
-  await apiFetch(`/api/admin/products/${id}`, { method: "DELETE" });
-  await window.openAdminModal();
-  await loadProducts();
+  try {
+    await apiFetch(`/api/admin/products/${id}`, { method: "DELETE" });
+    await window.openAdminModal();
+    await loadProducts();
+  } catch (err) {
+    alert(err.message);
+  }
 };
 
 window.updateOrderStatus = async (orderId, patch) => {
-  await apiFetch(`/api/admin/orders/${orderId}/status`, {
-    method: "PATCH",
-    body: JSON.stringify(patch),
-  });
-  alert("وضعیت سفارش به‌روزرسانی شد.");
-  await window.openAdminModal();
+  try {
+    await apiFetch(`/api/admin/orders/${orderId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+    alert("وضعیت سفارش به‌روزرسانی شد.");
+    await window.openAdminModal();
+  } catch (err) {
+    alert(err.message);
+    await window.openAdminModal();
+  }
 };
 
 loadProducts();

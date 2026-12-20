@@ -10,7 +10,7 @@ body {
   input,
   select,
   textarea {
-    font-family: "Vazirmatn", system-ui, -apple-system, sans-serif !important;
+    font-family: "peyda", "Vazirmatn", system-ui, -apple-system, sans-serif !important;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
