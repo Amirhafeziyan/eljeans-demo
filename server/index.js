@@ -217,6 +217,10 @@ app.use(
     origin: allowedOrigins.length > 0 ? allowedOrigins : false,
   })
 );
+app.use("/api", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 app.use(express.json({ limit: "1mb" }));
 app.use("/uploads", express.static(uploadsDir));
 

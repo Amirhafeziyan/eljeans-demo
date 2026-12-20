@@ -68,11 +68,14 @@ let state = {
   token: localStorage.getItem("eljeans_token") || "",
   user: JSON.parse(localStorage.getItem("eljeans_user") || "null"),
   products: [],
+  productsError: "",
   cart: readCart(),
   selectedCategory: "",
   searchQuery: "",
 };
 const adminReceiptObjectUrls = new Set();
+let productsRequestId = 0;
+let searchTimeout;
 
 function saveAuth(token, user) {
   state.token = token;
@@ -154,15 +157,21 @@ function uploadFile(url, file, fieldName) {
 }
 
 async function loadProducts() {
+  clearTimeout(searchTimeout);
+  const requestId = ++productsRequestId;
   try {
     const params = new URLSearchParams();
     if (state.searchQuery) params.set("search", state.searchQuery);
     if (state.selectedCategory) params.set("category", state.selectedCategory);
     const data = await apiFetch(`/api/products?${params.toString()}`);
+    if (requestId !== productsRequestId) return;
     state.products = data.products || [];
-  } catch {
-    state.products = [];
+    state.productsError = "";
+  } catch (error) {
+    if (requestId !== productsRequestId) return;
+    state.productsError = error.message || "دریافت محصولات ناموفق بود.";
   }
+  if (requestId !== productsRequestId) return;
   renderApp(document.activeElement?.id);
 }
 
@@ -212,9 +221,9 @@ function renderCard(item) {
        </button>`;
 
   return `
-    <div class="bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between group">
+    <div class="product-card bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between group">
       <div>
-        <div class="relative aspect-[3/4] bg-slate-100 overflow-hidden">
+        <div class="product-card__media relative aspect-[3/4] bg-slate-100 overflow-hidden">
           <img src="${item.image_url || SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
           <span class="absolute top-2.5 right-2.5 bg-brand-navy/90 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-md">
             کد ${item.code}
@@ -238,10 +247,10 @@ function renderCard(item) {
 
 function renderProductSection({ id, title, subtitle, products }) {
   return `
-    <section id="${id}" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <section id="${id}" class="product-section max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <div class="flex items-center justify-between mb-5">
         <div>
-          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${title}</h2>
+          <h2 class="section-heading text-lg sm:text-xl font-extrabold text-slate-900">${title}</h2>
           <p class="text-xs text-slate-500 mt-0.5">${subtitle}</p>
         </div>
         <a href="#${id}" class="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700">مشاهده همه ←</a>
@@ -263,7 +272,7 @@ function renderApp(focusedId = null) {
   const cartCount = state.cart.reduce((s, i) => s + i.qty, 0);
 
   document.getElementById("app").innerHTML = `
-    <div class="bg-slate-900 text-slate-300 text-[11px] py-1.5 px-4 border-b border-slate-800">
+    <div class="announcement-bar bg-slate-900 text-slate-300 text-[11px] py-1.5 px-4 border-b border-slate-800">
       <div class="max-w-7xl mx-auto flex items-center justify-between">
         <span class="truncate">فروش مستقیم و عمده شلوار جین زنانه از تولیدی با ضمانت دوخت و پارچه</span>
         <div class="flex items-center gap-3 shrink-0">
@@ -274,7 +283,7 @@ function renderApp(focusedId = null) {
       </div>
     </div>
 
-    <header class="sticky top-0 z-50 bg-brand-navy text-white shadow-md">
+    <header class="site-header sticky top-0 z-50 bg-brand-navy text-white shadow-md">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16 gap-4">
           <div class="flex items-center gap-3 shrink-0">
@@ -368,10 +377,11 @@ function renderApp(focusedId = null) {
     <main>
     
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div class="relative rounded-2xl overflow-hidden bg-gradient-to-l from-brand-navy via-brand-blue to-slate-800 text-white shadow-lg">
-          <div class="grid grid-cols-1 lg:grid-cols-12 items-center min-h-[340px]">
-            <div class="lg:col-span-7 p-7 sm:p-10 space-y-4 z-10">
-              <span class="inline-block bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-medium px-3 py-1 rounded-full">
+        <div class="hero-banner relative rounded-2xl overflow-hidden bg-gradient-to-l from-brand-navy via-brand-blue to-slate-800 text-white shadow-lg">
+          <div class="hero-banner__grid grid grid-cols-1 lg:grid-cols-12 items-center min-h-[340px]">
+            <div class="hero-copy lg:col-span-7 p-7 sm:p-10 space-y-4 z-10">
+              <span class="hero-kicker inline-flex items-center gap-2 bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-medium px-3 py-1 rounded-full">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
                 کالکشن جدید تولیدی ائل جین
               </span>
               <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black leading-snug">
@@ -388,8 +398,13 @@ function renderApp(focusedId = null) {
                   دریافت لیست قیمت
                 </a>
               </div>
+              <div class="hero-metrics" aria-label="مزیت‌های خرید از ائل جین">
+                <div class="hero-metric"><strong>۱۰+</strong><span>مدل متنوع عمده</span></div>
+                <div class="hero-metric"><strong>مستقیم</strong><span>از خط تولید</span></div>
+                <div class="hero-metric"><strong>سراسری</strong><span>ارسال به تمام ایران</span></div>
+              </div>
             </div>
-            <div class="lg:col-span-5 h-64 lg:h-[340px] relative">
+            <div class="hero-image lg:col-span-5 h-64 lg:h-[340px] relative">
               <img src="${SHARED_JEANS_IMAGE}" onerror="this.src='${FALLBACK_SVG}'" alt="شلوار جین زنانه ائل جین" class="w-full h-full object-cover object-center" />
               <div class="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-brand-blue via-transparent to-transparent"></div>
             </div>
@@ -399,7 +414,7 @@ function renderApp(focusedId = null) {
           
       <section id="categories" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div class="flex items-center justify-between mb-5">
-          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">دسته‌بندی شلوارهای جین</h2>
+          <h2 class="section-heading text-lg sm:text-xl font-extrabold text-slate-900">دسته‌بندی شلوارهای جین</h2>
           <div>
             ${
               state.selectedCategory
@@ -412,7 +427,7 @@ function renderApp(focusedId = null) {
           ${circleCategories
             .map(
               (cat) => `
-            <a href="#newest" onclick="window.selectCategory('${cat}')" class="group bg-white rounded-xl p-3 text-center border transition ${
+            <a href="#newest" onclick="window.selectCategory('${cat}')" class="category-card group bg-white rounded-xl p-3 text-center border transition ${
                 state.selectedCategory === cat
                   ? "border-blue-600 ring-2 ring-blue-500/30 shadow"
                   : "border-slate-200/80 hover:border-blue-500 hover:shadow"
@@ -427,6 +442,8 @@ function renderApp(focusedId = null) {
             .join("")}
         </div>
       </section>
+
+      ${state.productsError ? `<div role="status" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"><p class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">${escapeHtml(state.productsError)} <button onclick="window.loadProducts()" class="mr-2 font-bold underline">تلاش دوباره</button></p></div>` : ""}
 
       ${renderProductSection({
         id: "newest",
@@ -443,7 +460,7 @@ function renderApp(focusedId = null) {
       })}
 
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div class="bg-slate-200/70 rounded-2xl p-6 sm:p-8 border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="social-banner bg-slate-200/70 rounded-2xl p-6 sm:p-8 border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-6">
           <div class="space-y-3 max-w-xl text-center md:text-right">
             <span class="inline-block bg-brand-navy text-white text-[11px] font-bold px-3 py-1 rounded-full">شبکه اجتماعی برند</span>
             <h2 class="text-xl sm:text-2xl font-black text-slate-900">ائل جین را در اینستاگرام دنبال کنید</h2>
@@ -468,7 +485,7 @@ function renderApp(focusedId = null) {
           ${wholesaleFeatures
             .map(
               (f) => `
-            <div class="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
+            <div class="trust-card bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
               <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center font-black text-sm mb-3">${f.num}</div>
               <h3 class="font-bold text-slate-900 text-sm mb-1">${f.title}</h3>
               <p class="text-xs text-slate-600 leading-relaxed">${f.desc}</p>
@@ -480,7 +497,7 @@ function renderApp(focusedId = null) {
       </section>
     </main>
 
-    <footer id="footer" class="bg-brand-navy text-slate-300 mt-10 pt-10 pb-6">
+    <footer id="footer" class="site-footer bg-brand-navy text-slate-300 mt-10 pt-10 pb-6">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800">
       <div class="space-y-3">
   <div class="flex items-center gap-2.5">
@@ -533,7 +550,9 @@ function renderApp(focusedId = null) {
   ["header-search", "mobile-search"].forEach((id) => {
     document.getElementById(id)?.addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
-      loadProducts();
+      clearTimeout(searchTimeout);
+      productsRequestId += 1;
+      searchTimeout = setTimeout(loadProducts, 250);
     });
   });
 
@@ -575,6 +594,7 @@ window.resetFilter = () => {
 
 window.addToCart = addToCart;
 window.logout = logout;
+window.loadProducts = loadProducts;
 
 window.openAuthModal = () => {
   showModal(`

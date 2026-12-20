@@ -1,10 +1,10 @@
-(function(){const t=document.createElement("link").relList;if(t&&t.supports&&t.supports("modulepreload"))return;for(const n of document.querySelectorAll('link[rel="modulepreload"]'))r(n);new MutationObserver(n=>{for(const s of n)if(s.type==="childList")for(const d of s.addedNodes)d.tagName==="LINK"&&d.rel==="modulepreload"&&r(d)}).observe(document,{childList:!0,subtree:!0});function a(n){const s={};return n.integrity&&(s.integrity=n.integrity),n.referrerPolicy&&(s.referrerPolicy=n.referrerPolicy),n.crossOrigin==="use-credentials"?s.credentials="include":n.crossOrigin==="anonymous"?s.credentials="omit":s.credentials="same-origin",s}function r(n){if(n.ep)return;n.ep=!0;const s=a(n);fetch(n.href,s)}})();const y="https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=700&q=80",w="data:image/svg+xml;utf8,"+encodeURIComponent(`
+(function(){const t=document.createElement("link").relList;if(t&&t.supports&&t.supports("modulepreload"))return;for(const n of document.querySelectorAll('link[rel="modulepreload"]'))l(n);new MutationObserver(n=>{for(const s of n)if(s.type==="childList")for(const d of s.addedNodes)d.tagName==="LINK"&&d.rel==="modulepreload"&&l(d)}).observe(document,{childList:!0,subtree:!0});function a(n){const s={};return n.integrity&&(s.integrity=n.integrity),n.referrerPolicy&&(s.referrerPolicy=n.referrerPolicy),n.crossOrigin==="use-credentials"?s.credentials="include":n.crossOrigin==="anonymous"?s.credentials="omit":s.credentials="same-origin",s}function l(n){if(n.ep)return;n.ep=!0;const s=a(n);fetch(n.href,s)}})();const y="https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=700&q=80",w="data:image/svg+xml;utf8,"+encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" width="400" height="500" viewBox="0 0 400 500">
       <rect width="400" height="500" fill="#e2e8f0"/>
       <path d="M135 90 L265 90 L285 430 L215 430 L200 220 L185 430 L115 430 Z" fill="#1e3a8a"/>
       <text x="200" y="470" font-family="sans-serif" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="bold">ELJEANS DENIM</text>
     </svg>
-  `),E=["شلوار بگ","شلوار نیم‌بگ","مام استایل","مام فیت","بوت کات","شلوار کارگو","راسته کلاسیک","شلوارک جین"],M=[{num:"۱",title:"ارسال سریع به سراسر کشور",desc:"ارسال سفارش‌های عمده از طریق باربری، تیپاکس و پست در کوتاه‌ترین زمان."},{num:"۲",title:"تولید مستقیم و قیمت رقابتی",desc:"حذف واسطه‌ها و تضمین بالاترین حاشیه سود برای بوتیک‌ها و بنکداران."},{num:"۳",title:"ضمانت دوخت و ثبات رنگ",desc:"استفاده از بهترین پارچه‌های جین با کنترل کیفیت دقیق در خط تولید."},{num:"۴",title:"پشتیبانی و استعلام آسان",desc:"دریافت فوری لیست قیمت جین‌های ۱۰ تایی و مشاوره انتخاب مدل."}],b={pending_admin_approval:{text:"در انتظار تایید سفارش توسط مدیر",color:"bg-violet-100 text-violet-800"},pending_payment:{text:"تایید مدیر شد؛ در انتظار پرداخت",color:"bg-amber-100 text-amber-800"},pending_approval:{text:"پرداخت ارسال شد؛ در انتظار تایید مدیر",color:"bg-sky-100 text-sky-800"},approved:{text:"تایید شده / در حال آماده‌سازی",color:"bg-blue-100 text-blue-800"},shipped:{text:"ارسال شد",color:"bg-emerald-100 text-emerald-800"},delivered:{text:"تحویل مشتری شد",color:"bg-emerald-100 text-emerald-800"},cancelled:{text:"لغو شده",color:"bg-rose-100 text-rose-800"}},x={unpaid:{text:"پرداخت نشده",color:"bg-rose-100 text-rose-800"},awaiting_verification:{text:"در انتظار تایید مالی فیش",color:"bg-amber-100 text-amber-800"},paid:{text:"پرداخت تایید شده",color:"bg-emerald-100 text-emerald-800"},failed:{text:"رد شده / ناموفق",color:"bg-slate-200 text-slate-800"}};function O(){try{const e=JSON.parse(localStorage.getItem("eljeans_cart")||"[]");return Array.isArray(e)?e.flatMap(t=>{const a=Number((t==null?void 0:t.productId)??(t==null?void 0:t.product_id)??(t==null?void 0:t.id)),r=Number(t==null?void 0:t.qty);return Number.isSafeInteger(a)&&a>0&&Number.isSafeInteger(r)&&r>0?[{productId:a,qty:r}]:[]}):[]}catch{return[]}}let o={token:localStorage.getItem("eljeans_token")||"",user:JSON.parse(localStorage.getItem("eljeans_user")||"null"),products:[],cart:O(),selectedCategory:"",searchQuery:""};const $=new Set;function A(e,t){o.token=e,o.user=t,localStorage.setItem("eljeans_token",e),localStorage.setItem("eljeans_user",JSON.stringify(t))}function L(){o.token="",o.user=null,localStorage.removeItem("eljeans_token"),localStorage.removeItem("eljeans_user"),p()}function v(){localStorage.setItem("eljeans_cart",JSON.stringify(o.cart))}function u(e){return Number(e||0).toLocaleString("fa-IR")+" تومان"}function f(e){return String(e??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t])}async function c(e,t={}){const r={...t.body instanceof FormData?{}:{"Content-Type":"application/json"},...t.headers||{}};o.token&&(r.Authorization=`Bearer ${o.token}`);const n=await fetch(e,{...t,headers:r});if(!(n.headers.get("content-type")||"").includes("application/json"))throw await n.text(),new Error(n.status===404?"مسیر API پیدا نشد؛ سرور را راه‌اندازی مجدد کنید.":"سرور پاسخ معتبر نداد؛ اتصال سرور را بررسی کنید.");let d;try{d=await n.json()}catch{throw new Error("پاسخ سرور قابل پردازش نیست؛ دوباره تلاش کنید.")}if(!n.ok)throw new Error(d.error||"خطا در ارتباط با سرور");return d}async function I(e){const t={};o.token&&(t.Authorization=`Bearer ${o.token}`);const a=await fetch(e,{headers:t});if(!a.ok){const n=await a.json();throw new Error(n.error||"خطا در دریافت فایل")}const r=URL.createObjectURL(await a.blob());return $.add(r),r}function S(e,t,a){const r=new FormData;return r.append(a,t),c(e,{method:"POST",body:r})}async function p(){var e;try{const t=new URLSearchParams;o.searchQuery&&t.set("search",o.searchQuery),o.selectedCategory&&t.set("category",o.selectedCategory);const a=await c(`/api/products?${t.toString()}`);o.products=a.products||[]}catch{o.products=[]}k((e=document.activeElement)==null?void 0:e.id)}function N(e){if(!o.user){window.openAuthModal();return}const t=o.cart.find(a=>Number(a.productId)===Number(e));t?t.qty+=1:o.cart.push({productId:e,qty:1}),v(),k()}window.updateCartQty=(e,t)=>{const a=o.cart.findIndex(r=>Number(r.productId)===Number(e));a!==-1&&(o.cart[a].qty+=t,o.cart[a].qty<=0&&o.cart.splice(a,1),v(),k(),window.openCartModal())};function C(e){const t=e.price_per_pack?`<div class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg flex justify-between">
+  `),M=["شلوار بگ","شلوار نیم‌بگ","مام استایل","مام فیت","بوت کات","شلوار کارگو","راسته کلاسیک","شلوارک جین"],A=[{num:"۱",title:"ارسال سریع به سراسر کشور",desc:"ارسال سفارش‌های عمده از طریق باربری، تیپاکس و پست در کوتاه‌ترین زمان."},{num:"۲",title:"تولید مستقیم و قیمت رقابتی",desc:"حذف واسطه‌ها و تضمین بالاترین حاشیه سود برای بوتیک‌ها و بنکداران."},{num:"۳",title:"ضمانت دوخت و ثبات رنگ",desc:"استفاده از بهترین پارچه‌های جین با کنترل کیفیت دقیق در خط تولید."},{num:"۴",title:"پشتیبانی و استعلام آسان",desc:"دریافت فوری لیست قیمت جین‌های ۱۰ تایی و مشاوره انتخاب مدل."}],x={pending_admin_approval:{text:"در انتظار تایید سفارش توسط مدیر",color:"bg-violet-100 text-violet-800"},pending_payment:{text:"تایید مدیر شد؛ در انتظار پرداخت",color:"bg-amber-100 text-amber-800"},pending_approval:{text:"پرداخت ارسال شد؛ در انتظار تایید مدیر",color:"bg-sky-100 text-sky-800"},approved:{text:"تایید شده / در حال آماده‌سازی",color:"bg-blue-100 text-blue-800"},shipped:{text:"ارسال شد",color:"bg-emerald-100 text-emerald-800"},delivered:{text:"تحویل مشتری شد",color:"bg-emerald-100 text-emerald-800"},cancelled:{text:"لغو شده",color:"bg-rose-100 text-rose-800"}},g={unpaid:{text:"پرداخت نشده",color:"bg-rose-100 text-rose-800"},awaiting_verification:{text:"در انتظار تایید مالی فیش",color:"bg-amber-100 text-amber-800"},paid:{text:"پرداخت تایید شده",color:"bg-emerald-100 text-emerald-800"},failed:{text:"رد شده / ناموفق",color:"bg-slate-200 text-slate-800"}};function I(){try{const e=JSON.parse(localStorage.getItem("eljeans_cart")||"[]");return Array.isArray(e)?e.flatMap(t=>{const a=Number((t==null?void 0:t.productId)??(t==null?void 0:t.product_id)??(t==null?void 0:t.id)),l=Number(t==null?void 0:t.qty);return Number.isSafeInteger(a)&&a>0&&Number.isSafeInteger(l)&&l>0?[{productId:a,qty:l}]:[]}):[]}catch{return[]}}let o={token:localStorage.getItem("eljeans_token")||"",user:JSON.parse(localStorage.getItem("eljeans_user")||"null"),products:[],productsError:"",cart:I(),selectedCategory:"",searchQuery:""};const k=new Set;let h=0,_;function L(e,t){o.token=e,o.user=t,localStorage.setItem("eljeans_token",e),localStorage.setItem("eljeans_user",JSON.stringify(t))}function N(){o.token="",o.user=null,localStorage.removeItem("eljeans_token"),localStorage.removeItem("eljeans_user"),p()}function $(){localStorage.setItem("eljeans_cart",JSON.stringify(o.cart))}function u(e){return Number(e||0).toLocaleString("fa-IR")+" تومان"}function b(e){return String(e??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t])}async function c(e,t={}){const l={...t.body instanceof FormData?{}:{"Content-Type":"application/json"},...t.headers||{}};o.token&&(l.Authorization=`Bearer ${o.token}`);const n=await fetch(e,{...t,headers:l});if(!(n.headers.get("content-type")||"").includes("application/json"))throw await n.text(),new Error(n.status===404?"مسیر API پیدا نشد؛ سرور را راه‌اندازی مجدد کنید.":"سرور پاسخ معتبر نداد؛ اتصال سرور را بررسی کنید.");let d;try{d=await n.json()}catch{throw new Error("پاسخ سرور قابل پردازش نیست؛ دوباره تلاش کنید.")}if(!n.ok)throw new Error(d.error||"خطا در ارتباط با سرور");return d}async function C(e){const t={};o.token&&(t.Authorization=`Bearer ${o.token}`);const a=await fetch(e,{headers:t});if(!a.ok){const n=await a.json();throw new Error(n.error||"خطا در دریافت فایل")}const l=URL.createObjectURL(await a.blob());return k.add(l),l}function O(e,t,a){const l=new FormData;return l.append(a,t),c(e,{method:"POST",body:l})}async function p(){var t;clearTimeout(_);const e=++h;try{const a=new URLSearchParams;o.searchQuery&&a.set("search",o.searchQuery),o.selectedCategory&&a.set("category",o.selectedCategory);const l=await c(`/api/products?${a.toString()}`);if(e!==h)return;o.products=l.products||[],o.productsError=""}catch(a){if(e!==h)return;o.productsError=a.message||"دریافت محصولات ناموفق بود."}e===h&&E((t=document.activeElement)==null?void 0:t.id)}function q(e){if(!o.user){window.openAuthModal();return}const t=o.cart.find(a=>Number(a.productId)===Number(e));t?t.qty+=1:o.cart.push({productId:e,qty:1}),$(),E()}window.updateCartQty=(e,t)=>{const a=o.cart.findIndex(l=>Number(l.productId)===Number(e));a!==-1&&(o.cart[a].qty+=t,o.cart[a].qty<=0&&o.cart.splice(a,1),$(),E(),window.openCartModal())};function P(e){const t=e.price_per_pack?`<div class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg flex justify-between">
          <span>قیمت جین:</span>
          <span>${u(e.price_per_pack)}</span>
        </div>`:`<div class="text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1.5 rounded-lg">
@@ -14,9 +14,9 @@
        </button>`:`<button onclick="window.openInquiryModal('${e.title} - کد ${e.code}')" class="w-full bg-brand-navy hover:bg-blue-600 text-white text-xs font-bold py-2.5 rounded-lg transition">
          مشاهده جزئیات و استعلام قیمت
        </button>`;return`
-    <div class="bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between group">
+    <div class="product-card bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between group">
       <div>
-        <div class="relative aspect-[3/4] bg-slate-100 overflow-hidden">
+        <div class="product-card__media relative aspect-[3/4] bg-slate-100 overflow-hidden">
           <img src="${e.image_url||y}" onerror="this.src='${w}'" alt="${e.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
           <span class="absolute top-2.5 right-2.5 bg-brand-navy/90 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-md">
             کد ${e.code}
@@ -35,21 +35,21 @@
         ${a}
       </div>
     </div>
-  `}function j({id:e,title:t,subtitle:a,products:r}){return`
-    <section id="${e}" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+  `}function S({id:e,title:t,subtitle:a,products:l}){return`
+    <section id="${e}" class="product-section max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <div class="flex items-center justify-between mb-5">
         <div>
-          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${t}</h2>
+          <h2 class="section-heading text-lg sm:text-xl font-extrabold text-slate-900">${t}</h2>
           <p class="text-xs text-slate-500 mt-0.5">${a}</p>
         </div>
         <a href="#${e}" class="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-700">مشاهده همه ←</a>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-        ${r.length?r.map(C).join(""):'<p class="text-xs text-slate-500 col-span-full">محصولی با این فیلتر یافت نشد.</p>'}
+        ${l.length?l.map(P).join(""):'<p class="text-xs text-slate-500 col-span-full">محصولی با این فیلتر یافت نشد.</p>'}
       </div>
     </section>
-  `}function k(e=null){var n,s,d;const t=o.products.filter(l=>!l.is_bestseller),a=o.products.filter(l=>l.is_bestseller),r=o.cart.reduce((l,i)=>l+i.qty,0);if(document.getElementById("app").innerHTML=`
-    <div class="bg-slate-900 text-slate-300 text-[11px] py-1.5 px-4 border-b border-slate-800">
+  `}function E(e=null){var n,s,d;const t=o.products.filter(r=>!r.is_bestseller),a=o.products.filter(r=>r.is_bestseller),l=o.cart.reduce((r,i)=>r+i.qty,0);if(document.getElementById("app").innerHTML=`
+    <div class="announcement-bar bg-slate-900 text-slate-300 text-[11px] py-1.5 px-4 border-b border-slate-800">
       <div class="max-w-7xl mx-auto flex items-center justify-between">
         <span class="truncate">فروش مستقیم و عمده شلوار جین زنانه از تولیدی با ضمانت دوخت و پارچه</span>
         <div class="flex items-center gap-3 shrink-0">
@@ -60,7 +60,7 @@
       </div>
     </div>
 
-    <header class="sticky top-0 z-50 bg-brand-navy text-white shadow-md">
+    <header class="site-header sticky top-0 z-50 bg-brand-navy text-white shadow-md">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16 gap-4">
           <div class="flex items-center gap-3 shrink-0">
@@ -103,7 +103,7 @@
                    </button>
                    <button onclick="window.openCartModal()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 h-9 rounded-lg flex items-center gap-1.5">
                      <span>سبد</span>
-                     <span class="bg-blue-600 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">${r}</span>
+                     <span class="bg-blue-600 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">${l}</span>
                    </button>
                    <button onclick="window.logout()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3 h-9 rounded-lg">
                      خروج
@@ -134,10 +134,11 @@
     <main>
     
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div class="relative rounded-2xl overflow-hidden bg-gradient-to-l from-brand-navy via-brand-blue to-slate-800 text-white shadow-lg">
-          <div class="grid grid-cols-1 lg:grid-cols-12 items-center min-h-[340px]">
-            <div class="lg:col-span-7 p-7 sm:p-10 space-y-4 z-10">
-              <span class="inline-block bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-medium px-3 py-1 rounded-full">
+        <div class="hero-banner relative rounded-2xl overflow-hidden bg-gradient-to-l from-brand-navy via-brand-blue to-slate-800 text-white shadow-lg">
+          <div class="hero-banner__grid grid grid-cols-1 lg:grid-cols-12 items-center min-h-[340px]">
+            <div class="hero-copy lg:col-span-7 p-7 sm:p-10 space-y-4 z-10">
+              <span class="hero-kicker inline-flex items-center gap-2 bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-medium px-3 py-1 rounded-full">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
                 کالکشن جدید تولیدی ائل جین
               </span>
               <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black leading-snug">
@@ -154,8 +155,13 @@
                   دریافت لیست قیمت
                 </a>
               </div>
+              <div class="hero-metrics" aria-label="مزیت‌های خرید از ائل جین">
+                <div class="hero-metric"><strong>۱۰+</strong><span>مدل متنوع عمده</span></div>
+                <div class="hero-metric"><strong>مستقیم</strong><span>از خط تولید</span></div>
+                <div class="hero-metric"><strong>سراسری</strong><span>ارسال به تمام ایران</span></div>
+              </div>
             </div>
-            <div class="lg:col-span-5 h-64 lg:h-[340px] relative">
+            <div class="hero-image lg:col-span-5 h-64 lg:h-[340px] relative">
               <img src="${y}" onerror="this.src='${w}'" alt="شلوار جین زنانه ائل جین" class="w-full h-full object-cover object-center" />
               <div class="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-brand-blue via-transparent to-transparent"></div>
             </div>
@@ -165,29 +171,31 @@
           
       <section id="categories" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div class="flex items-center justify-between mb-5">
-          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">دسته‌بندی شلوارهای جین</h2>
+          <h2 class="section-heading text-lg sm:text-xl font-extrabold text-slate-900">دسته‌بندی شلوارهای جین</h2>
           <div>
             ${o.selectedCategory?`<button onclick="window.selectCategory('')" class="text-xs font-bold text-rose-600 hover:underline">حذف فیلتر (${o.selectedCategory})</button>`:'<span class="text-xs text-slate-500">انتخاب سریع بر اساس مدل</span>'}
           </div>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3.5">
-          ${E.map(l=>`
-            <a href="#newest" onclick="window.selectCategory('${l}')" class="group bg-white rounded-xl p-3 text-center border transition ${o.selectedCategory===l?"border-blue-600 ring-2 ring-blue-500/30 shadow":"border-slate-200/80 hover:border-blue-500 hover:shadow"}">
+          ${M.map(r=>`
+            <a href="#newest" onclick="window.selectCategory('${r}')" class="category-card group bg-white rounded-xl p-3 text-center border transition ${o.selectedCategory===r?"border-blue-600 ring-2 ring-blue-500/30 shadow":"border-slate-200/80 hover:border-blue-500 hover:shadow"}">
               <div class="w-16 h-16 mx-auto rounded-full overflow-hidden bg-slate-100 mb-2.5 ring-2 ring-transparent group-hover:ring-blue-500 transition">
-                <img src="${y}" onerror="this.src='${w}'" alt="${l}" class="w-full h-full object-cover" />
+                <img src="${y}" onerror="this.src='${w}'" alt="${r}" class="w-full h-full object-cover" />
               </div>
-              <span class="block text-xs font-bold text-slate-800 group-hover:text-blue-600">${l}</span>
+              <span class="block text-xs font-bold text-slate-800 group-hover:text-blue-600">${r}</span>
             </a>
           `).join("")}
         </div>
       </section>
 
-      ${j({id:"newest",title:"جدیدترین محصولات تولیدی",subtitle:"به‌روزترین مدل‌های جین زنانه آماده ارسال عمده",products:t})}
+      ${o.productsError?`<div role="status" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"><p class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">${b(o.productsError)} <button onclick="window.loadProducts()" class="mr-2 font-bold underline">تلاش دوباره</button></p></div>`:""}
 
-      ${j({id:"bestsellers",title:"پرفروش‌ترین‌های ماه",subtitle:"محبوب‌ترین کدها میان همکاران و فروشگاه‌داران",products:a})}
+      ${S({id:"newest",title:"جدیدترین محصولات تولیدی",subtitle:"به‌روزترین مدل‌های جین زنانه آماده ارسال عمده",products:t})}
+
+      ${S({id:"bestsellers",title:"پرفروش‌ترین‌های ماه",subtitle:"محبوب‌ترین کدها میان همکاران و فروشگاه‌داران",products:a})}
 
       <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div class="bg-slate-200/70 rounded-2xl p-6 sm:p-8 border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="social-banner bg-slate-200/70 rounded-2xl p-6 sm:p-8 border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-6">
           <div class="space-y-3 max-w-xl text-center md:text-right">
             <span class="inline-block bg-brand-navy text-white text-[11px] font-bold px-3 py-1 rounded-full">شبکه اجتماعی برند</span>
             <h2 class="text-xl sm:text-2xl font-black text-slate-900">ائل جین را در اینستاگرام دنبال کنید</h2>
@@ -209,18 +217,18 @@
 
       <section id="wholesale-guide" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          ${M.map(l=>`
-            <div class="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
-              <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center font-black text-sm mb-3">${l.num}</div>
-              <h3 class="font-bold text-slate-900 text-sm mb-1">${l.title}</h3>
-              <p class="text-xs text-slate-600 leading-relaxed">${l.desc}</p>
+          ${A.map(r=>`
+            <div class="trust-card bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm">
+              <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center font-black text-sm mb-3">${r.num}</div>
+              <h3 class="font-bold text-slate-900 text-sm mb-1">${r.title}</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">${r.desc}</p>
             </div>
           `).join("")}
         </div>
       </section>
     </main>
 
-    <footer id="footer" class="bg-brand-navy text-slate-300 mt-10 pt-10 pb-6">
+    <footer id="footer" class="site-footer bg-brand-navy text-slate-300 mt-10 pt-10 pb-6">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-slate-800">
       <div class="space-y-3">
   <div class="flex items-center gap-2.5">
@@ -264,7 +272,7 @@
     <div id="dynamic-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
       <div id="dynamic-modal-content" class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
     </div>
-  `,(d=document.getElementById("mobile-menu-btn"))==null||d.addEventListener("click",()=>{var l;(l=document.getElementById("mobile-menu"))==null||l.classList.toggle("hidden")}),["header-search","mobile-search"].forEach(l=>{var i;(i=document.getElementById(l))==null||i.addEventListener("input",h=>{o.searchQuery=h.target.value,p()})}),e){const l=document.getElementById(e);if(l){l.focus();const i=l.value.length;l.setSelectionRange(i,i)}}}function g(e){const t=document.getElementById("dynamic-modal");document.getElementById("dynamic-modal-content").innerHTML=e,t.classList.remove("hidden"),t.classList.add("flex")}window.closeModal=()=>{const e=document.getElementById("dynamic-modal");e.classList.add("hidden"),e.classList.remove("flex");for(const t of $)URL.revokeObjectURL(t);$.clear()};window.selectCategory=e=>{o.selectedCategory=e,p()};window.resetFilter=()=>{o.selectedCategory="",o.searchQuery="",p()};window.addToCart=N;window.logout=L;window.openAuthModal=()=>{g(`
+  `,(d=document.getElementById("mobile-menu-btn"))==null||d.addEventListener("click",()=>{var r;(r=document.getElementById("mobile-menu"))==null||r.classList.toggle("hidden")}),["header-search","mobile-search"].forEach(r=>{var i;(i=document.getElementById(r))==null||i.addEventListener("input",v=>{o.searchQuery=v.target.value,clearTimeout(_),h+=1,_=setTimeout(p,250)})}),e){const r=document.getElementById(e);if(r){r.focus();const i=r.value.length;r.setSelectionRange(i,i)}}}function m(e){const t=document.getElementById("dynamic-modal");document.getElementById("dynamic-modal-content").innerHTML=e,t.classList.remove("hidden"),t.classList.add("flex")}window.closeModal=()=>{const e=document.getElementById("dynamic-modal");e.classList.add("hidden"),e.classList.remove("flex");for(const t of k)URL.revokeObjectURL(t);k.clear()};window.selectCategory=e=>{o.selectedCategory=e,p()};window.resetFilter=()=>{o.selectedCategory="",o.searchQuery="",p()};window.addToCart=q;window.logout=N;window.loadProducts=p;window.openAuthModal=()=>{m(`
     <div class="space-y-4 text-xs max-w-md mx-auto">
       <div class="flex justify-between items-center border-b pb-2">
         <h3 class="font-extrabold text-sm text-slate-900">ورود یا ثبت‌نام همکاران فروش عمده</h3>
@@ -284,26 +292,26 @@
         <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg">ورود به حساب</button>
       </form>
     </div>
-  `);let e="login";document.getElementById("tab-login").onclick=()=>{e="login",document.getElementById("register-fields").classList.add("hidden")},document.getElementById("tab-register").onclick=()=>{e="register",document.getElementById("register-fields").classList.remove("hidden")};const t=document.getElementById("auth-form");t&&(t.onsubmit=async a=>{a.preventDefault();const r=Object.fromEntries(new FormData(a.target).entries());try{const s=await c(e==="login"?"/api/auth/login":"/api/auth/register",{method:"POST",body:JSON.stringify(r)});A(s.token,s.user),window.closeModal(),p()}catch(n){alert(n.message)}})};window.openCartModal=async()=>{var s;if(!o.user){window.openAuthModal();return}let e;try{e=(await c("/api/products")).products||[]}catch(d){alert(d.message);return}const t=new Map(e.map(d=>[Number(d.id),d])),a=o.cart.length;o.cart=o.cart.filter(d=>t.has(Number(d.productId))),o.cart.length!==a&&(v(),alert("محصولی از سبد حذف شده یا دیگر موجود نیست؛ سبد خرید به‌روزرسانی شد."));const r=o.cart.map(d=>{const l=t.get(Number(d.productId));return`
+  `);let e="login";document.getElementById("tab-login").onclick=()=>{e="login",document.getElementById("register-fields").classList.add("hidden")},document.getElementById("tab-register").onclick=()=>{e="register",document.getElementById("register-fields").classList.remove("hidden")};const t=document.getElementById("auth-form");t&&(t.onsubmit=async a=>{a.preventDefault();const l=Object.fromEntries(new FormData(a.target).entries());try{const s=await c(e==="login"?"/api/auth/login":"/api/auth/register",{method:"POST",body:JSON.stringify(l)});L(s.token,s.user),window.closeModal(),p()}catch(n){alert(n.message)}})};window.openCartModal=async()=>{var s;if(!o.user){window.openAuthModal();return}let e;try{e=(await c("/api/products")).products||[]}catch(d){alert(d.message);return}const t=new Map(e.map(d=>[Number(d.id),d])),a=o.cart.length;o.cart=o.cart.filter(d=>t.has(Number(d.productId))),o.cart.length!==a&&($(),alert("محصولی از سبد حذف شده یا دیگر موجود نیست؛ سبد خرید به‌روزرسانی شد."));const l=o.cart.map(d=>{const r=t.get(Number(d.productId));return`
         <div class="flex items-center justify-between border-b py-2.5 text-xs gap-2">
           <div>
-            <p class="font-bold text-slate-900">${l.title} (کد ${l.code})</p>
-            <p class="text-slate-500">فی هر جین: ${u(l.price_per_pack)}</p>
+            <p class="font-bold text-slate-900">${r.title} (کد ${r.code})</p>
+            <p class="text-slate-500">فی هر جین: ${u(r.price_per_pack)}</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="window.updateCartQty(${l.id}, -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-100 font-bold text-sm">-</button>
+            <button onclick="window.updateCartQty(${r.id}, -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-100 font-bold text-sm">-</button>
             <span class="font-bold w-10 text-center">${d.qty} جین</span>
-            <button onclick="window.updateCartQty(${l.id}, 1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-emerald-100 font-bold text-sm">+</button>
+            <button onclick="window.updateCartQty(${r.id}, 1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-emerald-100 font-bold text-sm">+</button>
           </div>
-          <span class="font-extrabold text-blue-700">${u(d.qty*l.price_per_pack)}</span>
+          <span class="font-extrabold text-blue-700">${u(d.qty*r.price_per_pack)}</span>
         </div>
-      `}).join(""),n=o.cart.reduce((d,l)=>{const i=t.get(Number(l.productId));return d+i.price_per_pack*l.qty},0);g(`
+      `}).join(""),n=o.cart.reduce((d,r)=>{const i=t.get(Number(r.productId));return d+i.price_per_pack*r.qty},0);m(`
     <div class="space-y-4 text-xs">
       <div class="flex justify-between items-center border-b pb-2">
         <h3 class="font-extrabold text-sm">سبد و تکمیل سفارش عمده (${o.user.full_name})</h3>
         <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
-      ${r||'<p class="text-xs text-slate-500 py-6 text-center">سبد سفارش شما خالی است.</p>'}
+      ${l||'<p class="text-xs text-slate-500 py-6 text-center">سبد سفارش شما خالی است.</p>'}
       ${n>0?`
           <div class="flex justify-between font-black text-sm pt-1">
             <span>جمع کل فاکتور عمده:</span>
@@ -326,19 +334,19 @@
           </form>
           `:""}
     </div>
-  `),(s=document.getElementById("checkout-form"))==null||s.addEventListener("submit",async d=>{d.preventDefault();const l=new FormData(d.target);try{const i=await c("/api/orders",{method:"POST",body:JSON.stringify({items:o.cart,city:l.get("city"),address:l.get("address"),shipping_method:l.get("shipping_method")})});o.cart=[],v(),alert(`${i.message} (شماره سفارش: #${i.orderId})`),await p(),await window.openMyOrdersModal()}catch(i){alert(i.message),i.message.includes("سبد را بروزرسانی کنید")&&await window.openCartModal()}})};window.openMyOrdersModal=async()=>{const e=await c("/api/my-orders");g(`
+  `),(s=document.getElementById("checkout-form"))==null||s.addEventListener("submit",async d=>{d.preventDefault();const r=new FormData(d.target);try{const i=await c("/api/orders",{method:"POST",body:JSON.stringify({items:o.cart,city:r.get("city"),address:r.get("address"),shipping_method:r.get("shipping_method")})});o.cart=[],$(),alert(`${i.message} (شماره سفارش: #${i.orderId})`),await p(),await window.openMyOrdersModal()}catch(i){alert(i.message),i.message.includes("سبد را بروزرسانی کنید")&&await window.openCartModal()}})};window.openMyOrdersModal=async()=>{const e=await c("/api/my-orders");m(`
     <div class="space-y-3 text-xs">
       <div class="flex justify-between items-center border-b pb-2">
         <h3 class="font-extrabold text-sm">سابقه سفارش‌ها و وضعیت مالی من</h3>
         <button onclick="window.closeModal()" class="text-xl font-bold text-slate-400">&times;</button>
       </div>
       <div class="space-y-2.5 max-h-[70vh] overflow-y-auto">
-        ${e.orders.map(t=>{const a=b[t.status]||b.pending_approval,r=x[t.payment_status]||x.unpaid;return`
+        ${e.orders.map(t=>{const a=x[t.status]||x.pending_approval,l=g[t.payment_status]||g.unpaid;return`
                 <div class="p-3 border rounded-xl bg-slate-50 space-y-2">
                   <div class="flex flex-wrap justify-between items-center gap-1.5">
                     <span class="font-extrabold">سفارش #${t.id}</span>
                     <div class="flex items-center gap-1.5">
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.color}">${r.text}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${l.color}">${l.text}</span>
                       <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${a.color}">${a.text}</span>
                     </div>
                   </div>
@@ -362,7 +370,7 @@
               `}).join("")||'<p class="text-center text-slate-500 py-6">هنوز سفارشی ثبت نکرده‌اید.</p>'}
       </div>
     </div>
-  `)};window.openAccountModal=async()=>{if(!o.user){window.openAuthModal();return}try{const e=o.user,{orders:t}=await c("/api/my-orders"),a=t.slice(0,3);g(`
+  `)};window.openAccountModal=async()=>{if(!o.user){window.openAuthModal();return}try{const e=o.user,{orders:t}=await c("/api/my-orders"),a=t.slice(0,3);m(`
       <div class="space-y-4 text-xs">
         <div class="flex justify-between items-center border-b pb-2">
           <h3 class="font-extrabold text-sm">حساب کاربری من</h3>
@@ -371,15 +379,15 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div class="rounded-xl border bg-slate-50 p-3">
             <p class="text-slate-500">نام و نام خانوادگی</p>
-            <p class="mt-1 font-bold">${f(e.full_name)}</p>
+            <p class="mt-1 font-bold">${b(e.full_name)}</p>
           </div>
           <div class="rounded-xl border bg-slate-50 p-3">
             <p class="text-slate-500">نام فروشگاه</p>
-            <p class="mt-1 font-bold">${f(e.shop_name||"ثبت نشده")}</p>
+            <p class="mt-1 font-bold">${b(e.shop_name||"ثبت نشده")}</p>
           </div>
           <div class="rounded-xl border bg-slate-50 p-3">
             <p class="text-slate-500">شماره موبایل</p>
-            <p class="mt-1 font-bold" dir="ltr">${f(e.phone)}</p>
+            <p class="mt-1 font-bold" dir="ltr">${b(e.phone)}</p>
           </div>
           <div class="rounded-xl border bg-slate-50 p-3">
             <p class="text-slate-500">نوع حساب</p>
@@ -391,15 +399,15 @@
           <span class="text-slate-500">مجموع ${t.length} سفارش</span>
         </div>
         <div class="space-y-2">
-          ${a.map(r=>{const n=b[r.status]||b.pending_admin_approval,s=x[r.payment_status]||x.unpaid;return`
+          ${a.map(l=>{const n=x[l.status]||x.pending_admin_approval,s=g[l.payment_status]||g.unpaid;return`
                 <div class="rounded-xl border bg-white p-3 space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <strong>سفارش #${r.id}</strong>
+                    <strong>سفارش #${l.id}</strong>
                     <span class="rounded-full px-2 py-0.5 font-bold ${n.color}">${n.text}</span>
                   </div>
-                  <p class="text-slate-600">${r.items.map(d=>`${f(d.title)} (${f(d.qty)} جین)`).join("، ")}</p>
+                  <p class="text-slate-600">${l.items.map(d=>`${b(d.title)} (${b(d.qty)} جین)`).join("، ")}</p>
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-emerald-700">${u(r.total_amount)}</span>
+                    <span class="font-bold text-emerald-700">${u(l.total_amount)}</span>
                     <span class="text-slate-600">${s.text}</span>
                   </div>
                 </div>
@@ -409,7 +417,7 @@
           مشاهده همه سفارش‌ها و وضعیت پرداخت
         </button>
       </div>
-    `)}catch(e){alert(e.message)}};window.submitOrderPayment=async e=>{var n,s,d;const t=((n=document.getElementById(`pay-ref-${e}`))==null?void 0:n.value)||"",a=(d=(s=document.getElementById(`pay-file-${e}`))==null?void 0:s.files)==null?void 0:d[0],r=new FormData;r.append("payment_ref",t),a&&r.append("receipt",a);try{await c(`/api/orders/${e}/pay`,{method:"POST",body:r}),alert("اطلاعات پرداخت برای بررسی مدیر ارسال شد."),await window.openMyOrdersModal()}catch(l){alert(l.message)}};window.openInquiryModal=e=>{g(`
+    `)}catch(e){alert(e.message)}};window.submitOrderPayment=async e=>{var n,s,d;const t=((n=document.getElementById(`pay-ref-${e}`))==null?void 0:n.value)||"",a=(d=(s=document.getElementById(`pay-file-${e}`))==null?void 0:s.files)==null?void 0:d[0],l=new FormData;l.append("payment_ref",t),a&&l.append("receipt",a);try{await c(`/api/orders/${e}/pay`,{method:"POST",body:l}),alert("اطلاعات پرداخت برای بررسی مدیر ارسال شد."),await window.openMyOrdersModal()}catch(r){alert(r.message)}};window.openInquiryModal=e=>{m(`
     <div class="space-y-3 text-xs max-w-md mx-auto">
       <div class="flex justify-between items-center border-b pb-2">
         <h3 class="font-extrabold text-sm">استعلام قیمت عمده محصول</h3>
@@ -427,7 +435,7 @@
         <button type="submit" class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-lg">ارسال درخواست استعلام</button>
       </form>
     </div>
-  `);const t=document.getElementById("inq-form");t&&(t.onsubmit=async a=>{a.preventDefault();const r=Object.fromEntries(new FormData(a.target).entries());r.product_title=e,await c("/api/inquiries",{method:"POST",body:JSON.stringify(r)}),alert("درخواست استعلام قیمت ثبت شد."),window.closeModal()})};window.openAdminModal=async()=>{const e=await c("/api/admin/dashboard"),t=e.orders.filter(s=>s.status==="pending_admin_approval").length,a=e.orders.filter(s=>s.status==="pending_approval").length,r=e.orders.filter(s=>s.status==="approved").length;g(`
+  `);const t=document.getElementById("inq-form");t&&(t.onsubmit=async a=>{a.preventDefault();const l=Object.fromEntries(new FormData(a.target).entries());l.product_title=e,await c("/api/inquiries",{method:"POST",body:JSON.stringify(l)}),alert("درخواست استعلام قیمت ثبت شد."),window.closeModal()})};window.openAdminModal=async()=>{const e=await c("/api/admin/dashboard"),t=e.orders.filter(s=>s.status==="pending_admin_approval").length,a=e.orders.filter(s=>s.status==="pending_approval").length,l=e.orders.filter(s=>s.status==="approved").length;m(`
     <div class="space-y-5 text-xs">
       <div class="flex justify-between items-center border-b pb-2">
         <h3 class="font-extrabold text-sm text-brand-navy">پنل مدیریت کامل تولیدی ELJEANS</h3>
@@ -444,7 +452,7 @@
           <span>منتظر تایید پرداخت</span>
         </div>
         <div class="rounded-xl border border-blue-200 bg-blue-50 p-3 text-center">
-          <strong class="block text-lg text-blue-800">${r}</strong>
+          <strong class="block text-lg text-blue-800">${l}</strong>
           <span>در حال آماده‌سازی</span>
         </div>
       </div>
@@ -458,7 +466,7 @@
         <input name="title" required placeholder="عنوان شلوار (مثلا شلوار جین بگ ذغالی)" class="w-full border rounded-lg px-2.5 py-1.5 bg-white" />
         <div class="grid grid-cols-2 gap-2">
           <select name="category" class="border rounded-lg px-2.5 py-1.5 bg-white">
-            ${E.map(s=>`<option>${s}</option>`).join("")}
+            ${M.map(s=>`<option>${s}</option>`).join("")}
           </select>
           <input name="stock_packs" type="number" value="20" placeholder="موجودی (جین)" class="border rounded-lg px-2.5 py-1.5 bg-white" />
         </div>
@@ -504,7 +512,7 @@
       <div>
         <p class="font-extrabold text-slate-800 mb-2">مدیریت سفارش‌ها (${e.orders.length}):</p>
         <div class="space-y-2 max-h-56 overflow-y-auto">
-          ${e.orders.map(s=>{const d=x[s.payment_status]||x.unpaid,l=b[s.status]||b.pending_admin_approval;return`
+          ${e.orders.map(s=>{const d=g[s.payment_status]||g.unpaid,r=x[s.status]||x.pending_admin_approval;return`
                   <div class="p-3 border rounded-xl bg-white space-y-2">
                     <div class="flex flex-wrap justify-between items-center gap-2">
                       <div>
@@ -514,7 +522,7 @@
                         <p class="text-emerald-700 font-bold">${u(s.total_amount)} ${s.payment_ref?`| کد پیگیری: ${s.payment_ref}`:""}</p>
                       </div>
                       <div class="flex flex-col items-end gap-1">
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${l.color}">${l.text}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.color}">${r.text}</span>
                         <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${d.color}">${d.text}</span>
                       </div>
                     </div>
@@ -535,4 +543,4 @@
         </div>
       </div>
     </div>
-  `),document.querySelectorAll("[data-private-receipt]").forEach(async s=>{try{s.src=await I(s.dataset.privateReceipt)}catch{s.alt="دریافت رسید ناموفق بود"}});const n=document.getElementById("add-prod-form");n&&(n.onsubmit=async s=>{var h,_;s.preventDefault();const d=s.target,l=new FormData(d),i=(_=(h=d.imageFile)==null?void 0:h.files)==null?void 0:_[0];try{const m=i?await S("/api/admin/upload",i,"image"):null;await c("/api/admin/products",{method:"POST",body:JSON.stringify({code:l.get("code"),title:l.get("title"),category:l.get("category"),price_per_pack:l.get("price_per_pack"),stock_packs:l.get("stock_packs"),image_url:(m==null?void 0:m.imageUrl)||""})}),alert("محصول جدید با عکس ذخیره شد."),await window.openAdminModal(),await p()}catch(m){alert(m.message)}})};window.changeProductPhoto=async(e,t)=>{if(t)try{const{imageUrl:a}=await S("/api/admin/upload",t,"image");await c(`/api/admin/products/${e}`,{method:"PUT",body:JSON.stringify({image_url:a})}),alert("عکس محصول با موفقیت تغییر کرد."),await window.openAdminModal(),await p()}catch(a){alert(a.message||"خطا در تغییر عکس")}};window.saveProductEdit=async e=>{var r,n;const t=(r=document.getElementById(`price-${e}`))==null?void 0:r.value,a=(n=document.getElementById(`stock-${e}`))==null?void 0:n.value;try{await c(`/api/admin/products/${e}`,{method:"PUT",body:JSON.stringify({price_per_pack:t,stock_packs:a})}),alert("قیمت و موجودی به‌روز شد."),await window.openAdminModal(),await p()}catch(s){alert(s.message)}};window.deleteProduct=async e=>{if(confirm("این محصول حذف شود؟"))try{await c(`/api/admin/products/${e}`,{method:"DELETE"}),await window.openAdminModal(),await p()}catch(t){alert(t.message)}};window.updateOrderStatus=async(e,t)=>{try{await c(`/api/admin/orders/${e}/status`,{method:"PATCH",body:JSON.stringify(t)}),alert("وضعیت سفارش به‌روزرسانی شد."),await window.openAdminModal()}catch(a){alert(a.message),await window.openAdminModal()}};p();
+  `),document.querySelectorAll("[data-private-receipt]").forEach(async s=>{try{s.src=await C(s.dataset.privateReceipt)}catch{s.alt="دریافت رسید ناموفق بود"}});const n=document.getElementById("add-prod-form");n&&(n.onsubmit=async s=>{var v,j;s.preventDefault();const d=s.target,r=new FormData(d),i=(j=(v=d.imageFile)==null?void 0:v.files)==null?void 0:j[0];try{const f=i?await O("/api/admin/upload",i,"image"):null;await c("/api/admin/products",{method:"POST",body:JSON.stringify({code:r.get("code"),title:r.get("title"),category:r.get("category"),price_per_pack:r.get("price_per_pack"),stock_packs:r.get("stock_packs"),image_url:(f==null?void 0:f.imageUrl)||""})}),alert("محصول جدید با عکس ذخیره شد."),await window.openAdminModal(),await p()}catch(f){alert(f.message)}})};window.changeProductPhoto=async(e,t)=>{if(t)try{const{imageUrl:a}=await O("/api/admin/upload",t,"image");await c(`/api/admin/products/${e}`,{method:"PUT",body:JSON.stringify({image_url:a})}),alert("عکس محصول با موفقیت تغییر کرد."),await window.openAdminModal(),await p()}catch(a){alert(a.message||"خطا در تغییر عکس")}};window.saveProductEdit=async e=>{var l,n;const t=(l=document.getElementById(`price-${e}`))==null?void 0:l.value,a=(n=document.getElementById(`stock-${e}`))==null?void 0:n.value;try{await c(`/api/admin/products/${e}`,{method:"PUT",body:JSON.stringify({price_per_pack:t,stock_packs:a})}),alert("قیمت و موجودی به‌روز شد."),await window.openAdminModal(),await p()}catch(s){alert(s.message)}};window.deleteProduct=async e=>{if(confirm("این محصول حذف شود؟"))try{await c(`/api/admin/products/${e}`,{method:"DELETE"}),await window.openAdminModal(),await p()}catch(t){alert(t.message)}};window.updateOrderStatus=async(e,t)=>{try{await c(`/api/admin/orders/${e}/status`,{method:"PATCH",body:JSON.stringify(t)}),alert("وضعیت سفارش به‌روزرسانی شد."),await window.openAdminModal()}catch(a){alert(a.message),await window.openAdminModal()}};p();

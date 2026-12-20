@@ -1,8 +1,8 @@
 {
   "lastIds": {
-    "users": 5,
+    "users": 6,
     "products": 8,
-    "orders": 1,
+    "orders": 2,
     "inquiries": 0
   },
   "users": [
@@ -50,6 +50,15 @@
       "password_hash": "$2a$10$HQjOEx.uJDXNsnvDJCal2OEoxkcCpBcvvKYoAQ1PHt7DtIFHmwI7u",
       "role": "customer",
       "created_at": "2026-12-20T04:55:07.792Z"
+    },
+    {
+      "id": 6,
+      "full_name": "son",
+      "shop_name": "soni",
+      "phone": "09126507156",
+      "password_hash": "$2a$10$ggbE36WO2DVkl0IYWFfiBO4XE/yEAX6TI7MzxtLPMycVv9Z2kW7Cu",
+      "role": "customer",
+      "created_at": "2026-12-20T05:06:16.702Z"
     }
   ],
   "products": [
@@ -104,7 +113,7 @@
       "category": "شلوار بگ",
       "pack_info": "جین ۱۰ تایی (پرفروش)",
       "price_per_pack": 4950000,
-      "stock_packs": 22,
+      "stock_packs": 20,
       "is_bestseller": 1,
       "image_url": "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=700&q=80"
     },
@@ -156,7 +165,7 @@
       "payment_ref": "",
       "receipt_url": "",
       "payment_status": "unpaid",
-      "status": "pending_payment",
+      "status": "pending_admin_approval",
       "items": [
         {
           "id": 8,
@@ -185,6 +194,33 @@
       ],
       "total_amount": 14450000,
       "created_at": "2026-12-20T04:42:43.361Z"
+    },
+    {
+      "id": 2,
+      "user_id": 6,
+      "customer_name": "son",
+      "phone": "09126507156",
+      "shop_name": "soni",
+      "city": "تهران اسدابداد حیحی بعد کوجه",
+      "address": "اسداباد کارخانه فلان خیابان فلان و...",
+      "shipping_method": "باربری / تیپاکس",
+      "payment_method": "card_receipt",
+      "payment_ref": "",
+      "receipt_url": "",
+      "payment_status": "unpaid",
+      "status": "pending_admin_approval",
+      "items": [
+        {
+          "id": 5,
+          "code": "41054",
+          "title": "شلوار جین بگ کلاسیک سرمه‌ای",
+          "qty": 2,
+          "price_per_pack": 4950000,
+          "lineTotal": 9900000
+        }
+      ],
+      "total_amount": 9900000,
+      "created_at": "2026-12-20T05:06:41.440Z"
     }
   ],
   "inquiries": []
